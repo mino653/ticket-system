@@ -1,0 +1,14 @@
+{
+  "name": "hotel-ticketing",
+  "version": "1.0.0",
+  "description": "Hotel service ticketing for guests, GRE, GRM and internal departments, with TAT tracking",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.js",
+    "demo": "node --disable-warning=ExperimentalWarning src/demo.js",
+    "build:pages": "node scripts/build-pages.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+  }
+}
