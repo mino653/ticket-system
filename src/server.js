@@ -57,7 +57,8 @@ export function listen(svc, db, options = {}) {
   let busy = false;
   const tick = async () => { if (busy) return; busy = true; try { await svc.sweep(); } catch (e) { console.error('Due-time check failed', e); } finally { busy = false; } };
   tick(); const timer = setInterval(tick, 15e3);
-  const server = createApp(svc, { trustProxy: process.env.TRUST_PROXY === '1', healthy: () => db.get('SELECT 1 AS ok'), ...options })
+  const server = createApp(svc, { trustProxy: process.env.TRUST_PROXY === '1' || !!process.env.RAILWAY_ENVIRONMENT_NAME, // on Railway there is always a proxy in front
+     healthy: () => db.get('SELECT 1 AS ok'), ...options })
     .listen(port, () => console.log(`Hotel tickets is running on port ${port}. Guests: /guest  Staff: /staff`));
   // Finish what is in progress before stopping, so updates don't cut anyone off.
   for (const s of ['SIGTERM', 'SIGINT']) process.once(s, () => { clearInterval(timer); server.close(async () => { await db.close(); process.exit(0); }); server.closeIdleConnections(); setTimeout(() => process.exit(0), 8e3).unref(); });
@@ -66,7 +67,7 @@ export function listen(svc, db, options = {}) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const env = process.env, stop = (msg) => { console.error(msg); process.exit(1); };
   const url = env.DATABASE_URL || env.MYSQL_URL;
-  if (!url) stop('Set DATABASE_URL, for example mysql://user:password@localhost:3306/hotel');
+  if (!URL.canParse(url ?? '')) stop('Set DATABASE_URL, for example mysql://user:password@localhost:3306/hotel');
   try {
     const db = await setup(await openMysql(url)), svc = createService(db);
     if (!(await svc.hasUsers())) {

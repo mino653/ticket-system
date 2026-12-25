@@ -11,6 +11,28 @@ There are two pages, each with its own sign-in:
 
 **Try the demo** (made-up hotel, nothing is shared): [staff page](https://mino653.github.io/ticket-system/docs/staff.html) and [guest page](https://mino653.github.io/ticket-system/docs/guest.html). Open both in one browser and they talk to each other. The demo keeps its data in your browser, so don't use it for real guests.
 
+## Put it online from your phone (Railway)
+
+No server to look after. [Railway](https://railway.com) runs the app and the MySQL database, with HTTPS. It is a paid service: check [its prices](https://railway.com/pricing) first.
+
+1. Sign in at railway.com with GitHub.
+2. **New project**, **Deploy from GitHub repo**, choose `ticket-system`. The first start fails until step 4 is done.
+3. In the same project add **Database**, **MySQL**.
+4. Open the `ticket-system` box, **Variables**, **Raw editor**, and paste this with your own email and a password of at least 8 characters:
+
+   ```
+   DATABASE_URL=${{MySQL.MYSQL_URL}}
+   PORT=3000
+   ADMIN_EMAIL=you@yourhotel.com
+   ADMIN_PASSWORD=choose-a-password
+   ```
+
+   Deploy the change.
+5. In the same box: **Settings**, **Networking**, **Generate domain**. If it asks for a port, enter 3000.
+6. Open that address with `/staff` at the end and sign in. Change your password, then delete `ADMIN_PASSWORD` from the variables.
+
+Railway installs updates by itself when this repository changes. Check the **Backups** tab of the MySQL box before real guests use it; the backup scripts below are only for your own server.
+
 ## Put it on a server
 
 You need a Linux server with [Docker](https://docs.docker.com/engine/install/) (2 GB of memory or more), and a web address such as `tickets.yourhotel.com` whose DNS A record points to that server. Ports 80 and 443 must be open.

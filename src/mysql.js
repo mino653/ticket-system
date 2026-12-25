@@ -13,11 +13,12 @@ const queries = (c) => ({
 //   DB_SSL=1      encrypted, and the server's certificate is checked. Use this for a database reached over the internet.
 //                 DB_SSL_CA can point to the provider's certificate file.
 //   DB_PRIVATE=1  the database is on a private network nobody else can listen on, such as the bundled Docker setup.
-// A database on this same machine needs neither.
+// A database on this same machine, or on Railway's private network, needs neither.
 function security(url) {
   const { DB_SSL, DB_SSL_CA, DB_PRIVATE } = process.env;
   if (DB_SSL === '1') return { ssl: { minVersion: 'TLSv1.2', ...(DB_SSL_CA ? { ca: readFileSync(DB_SSL_CA) } : {}) } };
-  return { allowPublicKeyRetrieval: DB_PRIVATE === '1' || ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname) };
+  const { hostname } = new URL(url);
+  return { allowPublicKeyRetrieval: DB_PRIVATE === '1' || ['localhost', '127.0.0.1', '[::1]'].includes(hostname) || hostname.endsWith('.railway.internal') };
 }
 const STARTING = ['ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND', 'EAI_AGAIN', 'ETIMEDOUT', 'EHOSTUNREACH', 'PROTOCOL_CONNECTION_LOST'];
 
