@@ -10,7 +10,7 @@ Open http://localhost:3000 and pick a demo account. Everything in the demo is fi
 
 ### Online demo
 
-`docs/` is the same demo built for GitHub Pages. It runs completely in the visitor's browser: nothing is sent anywhere, each visitor has their own copy, and reloading resets it. It is for showing the product only. Pages can't run a server, so real use needs the setup below. After changing `src/` or `public/`, run `npm run build:pages` and commit `docs/`.
+Live at https://mino653.github.io/ticket-system/. `docs/` is the same demo built for GitHub Pages. It runs completely in the visitor's browser: nothing is sent anywhere, each visitor has their own copy, and reloading resets it. It is for showing the product only. Pages can't run a server, so real use needs the setup below. After changing `src/` or `public/`, run `npm run build:pages` and commit `docs/`.
 
 ## Run it for real
 
