@@ -71,7 +71,7 @@ function login(message, staff = location.hash === '#staff') {
       ? form([{ name: 'email', label: 'Email', type: 'email', required: true, auto: 'username' }, { name: 'password', label: 'Password', type: 'password', required: true, auto: 'current-password' }], 'Sign in', enter('login'))
       : form([{ name: 'room', label: 'Room number', required: true, value: room }, { name: 'pin', label: 'PIN', required: true, mode: 'numeric', max: 6, class: 'pin' }], 'Continue', enter('guest-login'))),
     h('button', { class: 'link', onclick: () => { history.replaceState(null, '', staff ? location.pathname : '#staff'); login(null, !staff); } }, staff ? "I'm a guest" : 'Staff sign-in'),
-    demo && h('div', { class: 'card stack' }, h('h3', {}, 'Demo accounts'), demo.note && h('p', { class: 'small muted' }, demo.note), h('div', { class: 'row' },
+    demo && h('div', { class: 'card stack' }, h('h3', {}, 'Demo accounts'), demo.note && h('p', { class: 'small muted' }, demo.note), demo.home && h('a', { href: demo.home, class: 'small' }, 'Back to the home page'), h('div', { class: 'row' },
       h('button', { onclick: attempt(() => enter('guest-login')(demo.guest)) }, demo.guest.label),
       demo.staff.map((a) => h('button', { onclick: attempt(() => enter('login')(a)) }, a.label))))));
 }

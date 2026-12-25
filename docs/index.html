@@ -3,16 +3,51 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hotel requests</title>
-<link rel="stylesheet" href="style.css">
+<title>Hotel ticketing for guests, GRE, GRM and departments</title>
+<meta name="description" content="One ticketing system for hotel guests, the guest relations team and every department, with a TAT clock on each request.">
+<link rel="stylesheet" href="pages/home.css">
 </head>
 <body>
-<div id="app"><p class="login">Loading the demo…</p></div>
-<dialog id="dialog"></dialog>
-<div id="toast" role="status" aria-live="polite"></div>
-<noscript>This page needs JavaScript.</noscript>
-<script type="importmap">{"imports":{"node:crypto":"./pages/node-shims.js","node:sqlite":"./pages/node-shims.js","node:fs":"./pages/node-shims.js","node:path":"./pages/node-shims.js"}}</script>
-<script src="pages/vendor/sql-wasm-browser.js"></script>
-<script type="module" src="pages/boot.js"></script>
+<header class="hero">
+  <div class="wrap">
+    <h1>Every guest request, tracked until it is done</h1>
+    <p class="lead">One ticketing system for guests, the guest relations team and every hotel department, with a turnaround-time (TAT) clock on each ticket.</p>
+    <p class="cta"><a class="btn light" href="app.html?as=guest">Try it as a guest</a><a class="btn outline" href="app.html?as=gre">Open the GRE desk</a></p>
+    <div class="shots">
+      <img class="desk" src="pages/img/desk.webp" width="1400" height="860" alt="The GRE desk: a list of open tickets, each with a bar showing how much of its TAT is used, and one ticket open beside it">
+      <img class="phone" src="pages/img/guest.webp" width="390" height="760" alt="The guest page on a phone, with buttons for towels, room cleaning, air conditioning and more">
+    </div>
+  </div>
+</header>
+<main>
+  <section class="wrap">
+    <h2>Four people, one ticket</h2>
+    <p class="sub">Open the working system as any of them. It is filled with a fictional hotel.</p>
+    <div class="roles">
+      <article><h3>Guest</h3><p>Signs in with room number and PIN, asks for what they need, sees when to expect it, then rates the result or reopens it.</p><a href="app.html?as=guest">Open as a guest</a></article>
+      <article><h3>GRE</h3><p>Sees every guest ticket, logs requests that come in by phone, assigns and moves work, and checks guests in and out.</p><a href="app.html?as=gre">Open as GRE</a></article>
+      <article><h3>GRM</h3><p>Gets the escalations, sets the TAT for each kind of request, manages the team and sees which department is running late.</p><a href="app.html?as=grm">Open as GRM</a></article>
+      <article><h3>Departments</h3><p>Work through their own list on a phone or computer, and raise internal tickets such as a broken printer or lift.</p><a href="app.html?as=staff">Open as housekeeping</a></article>
+    </div>
+  </section>
+  <section class="tat">
+    <div class="wrap">
+      <h2>The TAT clock does the chasing</h2>
+      <p class="sub">Each kind of request has its own time limit. As the time runs out, the right people are alerted.</p>
+      <ol class="clock">
+        <li><b>Start</b><span>The department is told about the new ticket and the clock starts.</span></li>
+        <li class="warn"><b>75% used</b><span>The person assigned gets a warning. For guest tickets, so does the GRE.</span></li>
+        <li class="bad"><b>100%, TAT missed</b><span>The head of department and the GRM are alerted too.</span></li>
+        <li class="bad"><b>150%</b><span>The head of department and the GRM are alerted again.</span></li>
+      </ol>
+      <p class="note">The clock stops when a ticket is put on hold, and a reason is always needed. Reopening a ticket carries on from the time already used.</p>
+    </div>
+  </section>
+  <section class="wrap report">
+    <div><h2>See where time is lost</h2><p class="sub">The TAT report compares departments, request types and people, and downloads as a spreadsheet.</p><p><a class="btn" href="app.html?as=grm&amp;page=report">Open the TAT report</a></p></div>
+    <img src="pages/img/report.webp" width="1400" height="860" loading="lazy" alt="The TAT report, with the share of tickets resolved in time for each department">
+  </section>
+</main>
+<footer class="wrap">This is a demo with a fictional hotel. It runs only in your browser, and reloading resets it. <a href="https://github.com/mino653/ticket-system">Code and setup guide on GitHub</a></footer>
 </body>
 </html>

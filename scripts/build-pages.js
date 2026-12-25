@@ -1,4 +1,4 @@
-// Builds docs/ for GitHub Pages: the real screens and rules, with browser stand-ins for the Node modules.
+// Builds docs/ for GitHub Pages: a home page, plus the real screens and rules in app.html, with browser stand-ins for the Node modules.
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -14,6 +14,8 @@ const page = readFileSync(`${root}public/index.html`, 'utf8').replace('<script t
   `<script type="importmap">${JSON.stringify({ imports: shim })}</script>\n<script src="pages/vendor/sql-wasm-browser.js"></script>\n<script type="module" src="pages/boot.js"></script>`)
   .replace('<div id="app"></div>', '<div id="app"><p class="login">Loading the demo…</p></div>');
 if (!page.includes('pages/boot.js') || !page.includes('Loading the demo')) throw new Error('public/index.html no longer has the expected markup');
-writeFileSync(`${out}index.html`, page);
+writeFileSync(`${out}app.html`, page);
+cpSync(`${root}pages/home.html`, `${out}index.html`);
+rmSync(`${out}pages/home.html`);
 writeFileSync(`${out}.nojekyll`, '');
 console.log('Built docs/');
