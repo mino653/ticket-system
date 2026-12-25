@@ -5,9 +5,9 @@ export const PRIORITY_FACTOR = { urgent: 0.5, high: 0.75, normal: 1, low: 2 };
 export const HOLD_REASONS = ['Guest asked us to come later', 'Do not disturb', 'Waiting for parts', 'Waiting for a vendor', 'Waiting for approval'];
 // Share of resolution TAT used -> who is alerted.
 export const ESCALATION = [
-  { at: 0.75, to: ['assignee', 'desk'], text: 'has used 75% of its TAT' },
-  { at: 1, to: ['assignee', 'desk', 'hod', 'grm'], text: 'has breached its TAT' },
-  { at: 1.5, to: ['hod', 'grm'], text: 'is 50% over its TAT' },
+  { at: 0.75, to: ['assignee', 'desk'], text: 'is due soon' },
+  { at: 1, to: ['assignee', 'desk', 'hod', 'grm'], text: 'is late' },
+  { at: 1.5, to: ['hod', 'grm'], text: 'is very late' },
 ];
 export const AUTO_CLOSE_MS = 24 * 3600e3;
 const MIN = 60e3;
@@ -46,8 +46,10 @@ export function createService(db, { now = Date.now } = {}) {
     run(`UPDATE tickets SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`, ...keys.map((k) => values[k]), t.id);
     Object.assign(t, values);
   };
-  const log = (t, who, type, msg, guestVisible = false) =>
-    run('INSERT INTO events (ticket_id, at, actor, actor_kind, type, text, guest_visible) VALUES (?,?,?,?,?,?,?)', t.id, now(), who.name, who.kind, type, msg, guestVisible ? 1 : 0);
+  const log = (t, who, type, msg, guestVisible = false, photo = null) =>
+    run('INSERT INTO events (ticket_id, at, actor, actor_kind, type, text, guest_visible, photo) VALUES (?,?,?,?,?,?,?,?)', t.id, now(), who.name, who.kind, type, msg, guestVisible ? 1 : 0, photo);
+  // The browser shrinks photos to a small JPEG first. Only that format is stored.
+  const photoOf = (v) => v == null || v === '' ? null : typeof v === 'string' && v.length <= 500e3 && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(v) ? v : fail(400, 'That photo could not be used. Try a smaller one.');
   const SYSTEM = { name: 'System', kind: 'system' };
 
   // Every alert goes through here. Add SMS, WhatsApp, email or push delivery at this point.
@@ -150,21 +152,24 @@ export function createService(db, { now = Date.now } = {}) {
   }
 
   // ---- Reading -------------------------------------------------------------
-  const SELECT = `SELECT t.*, c.name AS category, d.name AS dept, a.name AS assignee, r.name AS requester,
-      s.guest_name, s.room, s.vip FROM tickets t
+  const SELECT = `SELECT t.*, c.name AS category, c.icon, d.name AS dept, a.name AS assignee, r.name AS requester,
+      s.guest_name, s.room, s.vip,
+      (SELECT count(*) FROM events e WHERE e.ticket_id = t.id AND e.type = 'comment' AND e.guest_visible = 1) AS messages,
+      (SELECT e.actor_kind FROM events e WHERE e.ticket_id = t.id AND e.type = 'comment' AND e.guest_visible = 1 ORDER BY e.id DESC LIMIT 1) AS last_from,
+      (SELECT e.text FROM events e WHERE e.ticket_id = t.id AND e.type = 'comment' AND e.guest_visible = 1 ORDER BY e.id DESC LIMIT 1) AS last_message FROM tickets t
     JOIN categories c ON c.id = t.category_id JOIN departments d ON d.id = t.dept_id
     LEFT JOIN users a ON a.id = t.assignee_id LEFT JOIN users r ON r.id = t.requester_id LEFT JOIN stays s ON s.id = t.stay_id`;
 
   function view(me, t) {
     const n = now(), used = usedMs(t, n);
     const v = {
-      id: t.id, code: code(t), kind: t.kind, title: t.title, details: t.details, location: t.location, category: t.category,
+      id: t.id, code: code(t), kind: t.kind, title: t.title, details: t.details, location: t.location, category: t.category, icon: t.icon, messages: t.messages, last_from: t.last_from, last_message: t.last_message,
       dept: t.dept, status: t.status, created_at: t.created_at, resolved_at: t.resolved_at, closed_at: t.closed_at, rating: t.rating,
       due_at: t.clock_since == null ? null : t.clock_since + t.resolve_ms - t.used_ms, breached: used > t.resolve_ms,
     };
     if (me.kind === 'guest') return v;
     return {
-      ...v, priority: t.priority, category_id: t.category_id, dept_id: t.dept_id, assignee_id: t.assignee_id, assignee: t.assignee, requester: t.requester,
+      ...v, priority: t.priority, category_id: t.category_id, dept_id: t.dept_id, assignee_id: t.assignee_id, assignee: t.assignee, requester: t.requester, requester_id: t.requester_id, stay_id: t.stay_id,
       guest_name: t.guest_name, vip: !!t.vip, hold_reason: t.hold_reason, escalated: !!t.escalated, reopened: t.reopened,
       responded_at: t.responded_at, respond_due: t.created_at + t.respond_ms, respond_ms: t.respond_ms,
       respond_breached: (t.responded_at ?? n) > t.created_at + t.respond_ms,
@@ -178,28 +183,20 @@ export function createService(db, { now = Date.now } = {}) {
   }
   function detail(me, id) {
     const t = load(me, id);
-    let events = all('SELECT at, actor, actor_kind, type, text, guest_visible FROM events WHERE ticket_id = ? ORDER BY id', t.id);
-    if (me.kind === 'guest') events = events.filter((e) => e.guest_visible).map((e) => ({ at: e.at, type: e.type, text: e.text, actor: e.actor_kind === 'guest' ? 'You' : 'Hotel' }));
+    let events = all('SELECT at, actor, actor_kind, type, text, guest_visible, photo FROM events WHERE ticket_id = ? ORDER BY id', t.id);
+    if (me.kind === 'guest') events = events.filter((e) => e.guest_visible).map((e) => ({ at: e.at, type: e.type, text: e.text, photo: e.photo, actor: e.actor_kind === 'guest' ? 'You' : 'Hotel' }));
     else events = events.filter((e) => e.type !== 'guest_only'); // staff see the fuller version of the same event
     return { ...view(me, t), actions: allowed(me, t), events };
   }
-  function list(me, { view: tab = 'active', kind, dept, q } = {}) {
+  function list(me, { view: tab = 'open', q } = {}) {
     const where = [], args = [];
     const add = (sql, ...a) => { where.push(sql); args.push(...a); };
     if (me.kind === 'guest') add("t.kind = 'guest' AND t.stay_id = ?", me.stay_id);
     else {
       if (me.role === 'gre') add("(t.kind = 'guest' OR t.dept_id = ? OR t.requester_id = ?)", me.dept_id, me.id);
       else if (me.role !== 'grm') add('(t.dept_id = ? OR t.requester_id = ?)', me.dept_id, me.id);
-      if (tab === 'resolved') add("t.status = 'resolved'");
-      else if (tab === 'closed') add("t.status IN ('closed','cancelled')");
-      else if (tab === 'raised') add('t.requester_id = ?', me.id);
-      else add(`t.status IN ${LIVE}`);
-      if (tab === 'mine') add('t.assignee_id = ?', me.id);
-      if (tab === 'hold') add("t.status = 'on_hold'");
-      if (tab === 'unassigned') add('t.assignee_id IS NULL');
-      if (tab === 'breached') add('t.used_ms + CASE WHEN t.clock_since IS NULL THEN 0 ELSE ? - t.clock_since END > t.resolve_ms', now());
-      if (kind) add('t.kind = ?', kind);
-      if (dept) add('t.dept_id = ?', Number(dept));
+      if (tab === 'closed') add("t.status IN ('closed','cancelled')");
+      else add("t.status NOT IN ('closed','cancelled')");
       if (q) {
         const m = /^[gi]-(\d+)$/i.exec(q.trim());
         if (m) add('t.id = ?', Number(m[1]) - 1000);
@@ -207,13 +204,13 @@ export function createService(db, { now = Date.now } = {}) {
       }
     }
     const rows = all(`${SELECT} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY t.id DESC LIMIT 500`, ...args).map((t) => view(me, t));
-    if (me.kind === 'staff' && !['closed', 'resolved', 'raised'].includes(tab))
+    if (me.kind === 'staff' && tab !== 'closed')
       rows.sort((a, b) => (b.running - a.running) || (a.resolve_ms - a.used_ms) - (b.resolve_ms - b.used_ms));
     return rows;
   }
   function meta(me) {
-    const cats = all('SELECT c.id, c.name, c.audience, c.dept_id, d.name AS dept, c.respond_min, c.resolve_min FROM categories c JOIN departments d ON d.id = c.dept_id WHERE c.active = 1 ORDER BY c.dept_id, c.id');
-    if (me.kind === 'guest') return { categories: cats.filter((c) => c.audience !== 'internal').sort((a, b) => (a.dept === 'Guest Relations') - (b.dept === 'Guest Relations')).map(({ id, name, dept, resolve_min }) => ({ id, name, dept, resolve_min })) };
+    const cats = all('SELECT c.id, c.name, c.audience, c.dept_id, d.name AS dept, c.respond_min, c.resolve_min, c.icon, c.choices FROM categories c JOIN departments d ON d.id = c.dept_id WHERE c.active = 1 ORDER BY c.dept_id, c.id');
+    if (me.kind === 'guest') return { categories: cats.filter((c) => c.audience !== 'internal').sort((a, b) => (a.dept === 'Guest Relations') - (b.dept === 'Guest Relations')).map(({ id, name, dept_id, resolve_min, icon, choices }) => ({ id, name, dept_id, resolve_min, icon, choices })) };
     return {
       categories: cats, departments: all('SELECT * FROM departments ORDER BY id'), hold_reasons: HOLD_REASONS, priorities: Object.keys(PRIORITY_FACTOR),
       staff: all('SELECT id, name, role, dept_id FROM users WHERE active = 1 ORDER BY name'),
@@ -245,11 +242,21 @@ export function createService(db, { now = Date.now } = {}) {
       VALUES (?,?,?,?,?,?,?,'open',?,?,?,?,?,?)`, kind, title, text(b.details, 'Details', 2000, false), location, cat.id, cat.dept_id, priority,
       stay?.id ?? null, me.kind === 'staff' ? me.id : null, n, respond_ms, resolve_ms, n).lastInsertRowid);
     const t = get('SELECT * FROM tickets WHERE id = ?', id);
-    log(t, me, 'created', me.kind === 'guest' ? 'Request received' : kind === 'guest' ? 'Request logged for the guest' : 'Ticket raised', true);
+    log(t, me, 'created', me.kind === 'guest' ? 'Request received' : kind === 'guest' ? 'Request logged for the guest' : 'Ticket created', true, photoOf(b.photo));
+    if (b.assignee_id) {
+      if (!allowed(me, t).includes('assign')) fail(403, 'Your role does not allow this.');
+      assign(t, me, b.assignee_id);
+    }
     notify(t, ['dept', 'desk'], `new: ${title}, ${location}`, me);
     return detail(me, id);
   });
 
+  function assign(t, me, userId) {
+    const u = get('SELECT * FROM users WHERE id = ? AND active = 1', Number(userId) || 0);
+    if (!u || u.dept_id !== t.dept_id) fail(400, "Choose someone from the ticket's department.");
+    patch(t, { assignee_id: u.id });
+    log(t, me, 'assign', `Assigned to ${u.name}`); notify(t, ['assignee'], `was assigned to you: ${t.title}, ${t.location}`, me);
+  }
   const stopClock = (t) => ({ used_ms: usedMs(t, now()), clock_since: null });
   const endHold = (t) => t.held_since ? { held_ms: t.held_ms + now() - t.held_since, held_since: null, hold_reason: null } : {};
   const respond = (t) => t.responded_at ? {} : { responded_at: now() };
@@ -257,29 +264,30 @@ export function createService(db, { now = Date.now } = {}) {
   const act = tx((me, id, b) => {
     const t = load(me, id), n = now(), a = b.action;
     if (!allowed(me, t).includes(a)) fail(409, `This can't be done while the ticket is ${t.status.replace('_', ' ')}, or your role doesn't allow it. Refresh to see its current state.`);
-    const note = text(b.note, 'Note', 2000, ['comment', 'resolve', 'reopen', 'cancel', 'escalate'].includes(a) && me.kind === 'staff' || a === 'comment');
+    const note = text(b.note, 'Note', 2000, ['comment', 'resolve', 'reopen', 'cancel', 'escalate'].includes(a) && me.kind === 'staff' && !(a === 'comment' && b.photo) || (a === 'comment' && !b.photo));
+    const photo = a === 'comment' ? photoOf(b.photo) : null;
     const suffix = note ? `: ${note}` : '';
     const mineIfInDept = !t.assignee_id && inDept(me, t) ? { assignee_id: me.id } : {};
     switch (a) {
       case 'acknowledge':
         patch(t, { status: 'acknowledged', ...respond(t), ...mineIfInDept });
-        log(t, me, a, 'Acknowledged', true); break;
+        log(t, me, a, 'Accepted', true); break;
       case 'start':
         patch(t, { status: 'in_progress', ...respond(t), ...mineIfInDept });
-        log(t, me, a, 'Work started', true); break;
+        log(t, me, a, 'Started work', true); break;
       case 'hold': {
         if (!HOLD_REASONS.includes(b.reason)) fail(400, 'Choose a reason for the hold.');
         patch(t, { status: 'on_hold', ...stopClock(t), held_since: n, hold_reason: b.reason });
-        log(t, me, 'guest_only', 'Paused', true); log(t, me, a, `On hold, TAT clock stopped. ${b.reason}${suffix}`);
+        log(t, me, 'guest_only', 'Paused', true); log(t, me, a, `On hold: ${b.reason}${note ? `. ${note}` : ''}`);
         notify(t, ['desk', 'requester'], `is on hold: ${b.reason}`, me); break;
       }
       case 'resume':
         patch(t, { status: 'in_progress', ...endHold(t), clock_since: n });
-        log(t, me, a, 'Work resumed', true); break;
+        log(t, me, a, 'Continued work', true); break;
       case 'resolve':
         patch(t, { status: 'resolved', ...stopClock(t), resolved_at: n });
-        log(t, me, 'guest_only', 'Marked as done', true); log(t, me, a, `Resolved: ${note}`);
-        notify(t, ['desk', 'requester'], 'is resolved. Please confirm with the requester', me); break;
+        log(t, me, 'guest_only', 'Marked as done', true); log(t, me, a, `Done: ${note}`);
+        notify(t, ['desk', 'requester'], 'is done. Please confirm', me); break;
       case 'close': {
         const rating = me.kind === 'guest' && b.rating != null ? whole(b.rating, 'Rating', 1, 5) : t.rating;
         patch(t, { status: 'closed', closed_at: n, rating });
@@ -296,12 +304,10 @@ export function createService(db, { now = Date.now } = {}) {
         patch(t, { status: 'cancelled', ...stopClock(t), ...endHold(t), closed_at: n });
         if (me.kind === 'staff') log(t, me, 'guest_only', 'Cancelled', true); log(t, me, a, `Cancelled${suffix}`, me.kind === 'guest');
         notify(t, ['assignee', 'requester'], 'was cancelled', me); break;
-      case 'assign': {
-        const u = get('SELECT * FROM users WHERE id = ? AND active = 1', Number(b.user_id) || 0);
-        if (!u || u.dept_id !== t.dept_id) fail(400, `Choose someone from ${t.dept}.`);
-        patch(t, { assignee_id: u.id });
-        log(t, me, a, `Assigned to ${u.name}`); notify(t, ['assignee'], `was assigned to you: ${t.title}, ${t.location}`, me); break;
-      }
+      case 'assign':
+        if (b.user_id) assign(t, me, b.user_id);
+        else { patch(t, { assignee_id: null }); log(t, me, a, 'Unassigned'); }
+        break;
       case 'priority': {
         if (!Object.hasOwn(PRIORITY_FACTOR, b.priority)) fail(400, 'Choose a priority.');
         patch(t, { priority: b.priority, ...tat(get('SELECT * FROM categories WHERE id = ?', t.category_id), b.priority) });
@@ -318,7 +324,7 @@ export function createService(db, { now = Date.now } = {}) {
         log(t, me, a, `Escalated to GRM${suffix}`); notify(t, ['grm', 'hod'], `was escalated${suffix}`, me); break;
       case 'comment': {
         const shared = me.kind === 'guest' || (t.kind === 'guest' && b.to_guest === true);
-        log(t, me, 'comment', note, shared);
+        log(t, me, 'comment', note, shared, photo);
         notify(t, ['assignee', 'requester', ...(me.kind === 'guest' ? ['desk'] : [])], me.kind === 'guest' ? 'has a new message from the guest' : 'has a new note', me);
       }
     }
@@ -336,13 +342,13 @@ export function createService(db, { now = Date.now } = {}) {
     for (const t of all(`SELECT * FROM tickets WHERE status IN ${LIVE}`)) {
       if (!t.responded_at && !t.respond_alerted && n > t.created_at + t.respond_ms) {
         patch(t, { respond_alerted: 1 });
-        log(t, SYSTEM, 'alert', 'Response TAT breached. Alerted the head of department'); notify(t, ['hod', 'desk'], 'has not been acknowledged in time');
+        log(t, SYSTEM, 'alert', 'Nobody has accepted this in time. The head of department was alerted'); notify(t, ['hod', 'desk'], 'has not been accepted in time');
       }
       if (t.clock_since == null) continue;
       const share = usedMs(t, n) / t.resolve_ms;
       for (let l = t.tat_level; l < ESCALATION.length && share >= ESCALATION[l].at; l++) {
         patch(t, { tat_level: l + 1 });
-        log(t, SYSTEM, 'alert', `Ticket ${ESCALATION[l].text}`); notify(t, ESCALATION[l].to, ESCALATION[l].text);
+        log(t, SYSTEM, 'alert', `Ticket ${ESCALATION[l].text}. The right people were alerted`); notify(t, ESCALATION[l].to, ESCALATION[l].text);
       }
     }
     for (const t of all("SELECT * FROM tickets WHERE status = 'resolved' AND resolved_at <= ?", n - AUTO_CLOSE_MS)) {
@@ -384,7 +390,7 @@ export function createService(db, { now = Date.now } = {}) {
       };
     };
     const by = (key) => Object.entries(Object.groupBy(rows.filter((t) => t[key]), (t) => t[key])).map(([name, ts]) => ({ name, ...sum(ts) })).sort((a, b) => (a.tat_pct ?? 2) - (b.tat_pct ?? 2) || b.total - a.total);
-    return { days, overall: sum(rows), departments: by('dept'), categories: by('category'), people: by('assignee'), rows: rows.map((t) => view(me, t)) };
+    return { days, overall: sum(rows), departments: by('dept'), categories: by('category'), people: by('assignee'), created: rows.map((t) => t.created_at), rows: rows.map((t) => view(me, t)) };
   }
   function reportCsv(me, opts) {
     const iso = (x) => x ? new Date(x).toISOString() : '', min = (x) => (x / MIN).toFixed(1);
@@ -439,13 +445,17 @@ export function createService(db, { now = Date.now } = {}) {
     if (b.action !== 'activate') run("DELETE FROM sessions WHERE kind = 'staff' AND subject_id = ?", u.id);
     return {};
   }
-  function setPolicy(me, id, b) {
+  function saveCategory(me, id, b) {
     need(me, 'grm');
-    const a = whole(b.respond_min, 'Response TAT', 1, 10080), z = whole(b.resolve_min, 'Resolution TAT', 1, 43200);
-    if (a > z) fail(400, 'Response TAT must not be longer than resolution TAT.');
-    if (!run('UPDATE categories SET respond_min = ?, resolve_min = ? WHERE id = ?', a, z, Number(id) || 0).changes) fail(404, 'Category not found.');
+    const name = text(b.name, 'Name', 40), a = whole(b.respond_min, 'Accept within', 1, 10080), z = whole(b.resolve_min, 'Finish within', 1, 43200);
+    if (a > z) fail(400, 'The time to accept must not be longer than the time to finish.');
+    if (!['guest', 'internal', 'both'].includes(b.audience)) fail(400, 'Choose who can ask for this.');
+    const dept = get('SELECT id FROM departments WHERE id = ?', Number(b.dept_id) || 0) ?? fail(400, 'Choose a department.');
+    const choices = text(b.choices, 'Quick choices', 400, false).split(/[|\n]/).map((x) => x.trim()).filter(Boolean).join('|');
+    if (!id) return { id: Number(run('INSERT INTO categories (name, dept_id, audience, respond_min, resolve_min, choices) VALUES (?,?,?,?,?,?)', name, dept.id, b.audience, a, z, choices).lastInsertRowid) };
+    if (!run('UPDATE categories SET name = ?, dept_id = ?, audience = ?, respond_min = ?, resolve_min = ?, choices = ?, active = ? WHERE id = ?', name, dept.id, b.audience, a, z, choices, b.remove === true ? 0 : 1, Number(id)).changes) fail(404, 'Request type not found.');
     return {};
   }
 
-  return { staffLogin, guestLogin, whoami, logout, list, detail, create, act, meta, sweep, alerts, readAlerts, report, reportCsv, stays, checkIn, stayAction, users, addUser, insertUser, userAction, setPolicy, hasUsers: () => !!get('SELECT 1 FROM users') };
+  return { saveCategory, staffLogin, guestLogin, whoami, logout, list, detail, create, act, meta, sweep, alerts, readAlerts, report, reportCsv, stays, checkIn, stayAction, users, addUser, insertUser, userAction, hasUsers: () => !!get('SELECT 1 FROM users') };
 }

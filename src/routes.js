@@ -18,7 +18,8 @@ export function createRoutes(svc) {
     ['GET', /^\/api\/users$/, 'staff', ({ me }) => svc.users(me)],
     ['POST', /^\/api\/users$/, 'staff', ({ me, body }) => svc.addUser(me, body)],
     ['POST', /^\/api\/users\/(\d+)$/, 'staff', ({ me, id, body }) => svc.userAction(me, id, body)],
-    ['POST', /^\/api\/policies\/(\d+)$/, 'staff', ({ me, id, body }) => svc.setPolicy(me, id, body)],
+    ['POST', /^\/api\/categories$/, 'staff', ({ me, body }) => svc.saveCategory(me, null, body)],
+    ['POST', /^\/api\/categories\/(\d+)$/, 'staff', ({ me, id, body }) => svc.saveCategory(me, id, body)],
   ];
 
   return ({ method, path, me, body, query }) => {

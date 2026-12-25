@@ -16,6 +16,8 @@ export const dirname = () => '';
 export class DatabaseSync {
   constructor() { this.db = new globalThis.SQL.Database(); }
   exec(sql) { this.db.exec(sql); }
+  load(bytes) { this.db.close(); this.db = new globalThis.SQL.Database(bytes); this.db.exec('PRAGMA foreign_keys = ON'); }
+  export() { const bytes = this.db.export(); this.db.exec('PRAGMA foreign_keys = ON'); return bytes; } // exporting resets settings
   prepare(sql) {
     const rows = (args, limit = Infinity) => {
       const st = this.db.prepare(sql), out = [];

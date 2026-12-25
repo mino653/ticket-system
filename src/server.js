@@ -10,13 +10,14 @@ const JSON_TYPE = 'application/json; charset=utf-8';
 
 export function createApp(svc, { demo = null } = {}) {
   const route = createRoutes(svc);
-  const pages = { '/': file('index.html', 'text/html; charset=utf-8'), '/app.js': file('app.js', 'text/javascript; charset=utf-8'), '/style.css': file('style.css', 'text/css; charset=utf-8') };
+  const pages = { '/': file('index.html', 'text/html; charset=utf-8'), '/style.css': file('style.css', 'text/css; charset=utf-8'), '/fonts/figtree.woff2': file('fonts/figtree.woff2', 'font/woff2') };
+  for (const f of ['app', 'ui', 'icons', 'staff', 'guest']) pages[`/${f}.js`] = file(`${f}.js`, 'text/javascript; charset=utf-8');
 
   async function readJson(req) {
     // Requiring JSON means another site can't post a form here with the user's cookie.
     if (!/^application\/json/.test(req.headers['content-type'] ?? '')) throw new AppError(415, 'Send JSON.');
     let size = 0; const parts = [];
-    for await (const c of req) { if ((size += c.length) > 64e3) throw new AppError(413, 'Request is too large.'); parts.push(c); }
+    for await (const c of req) { if ((size += c.length) > 600e3) throw new AppError(413, 'Request is too large.'); parts.push(c); }
     let body; try { body = JSON.parse(Buffer.concat(parts).toString() || '{}'); } catch { throw new AppError(400, 'Invalid JSON.'); }
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw new AppError(400, 'Invalid JSON.');
     return body;
@@ -27,7 +28,7 @@ export function createApp(svc, { demo = null } = {}) {
     try {
       const url = new URL(req.url, 'http://localhost'), path = url.pathname, query = Object.fromEntries(url.searchParams);
       const page = req.method === 'GET' && pages[path];
-      if (page) return send(200, page.body, { 'Content-Type': page.type, 'Cache-Control': 'no-cache', 'Content-Security-Policy': "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" });
+      if (page) return send(200, page.body, { 'Content-Type': page.type, 'Cache-Control': 'no-cache', 'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" });
       const token = /(?:^|;\s*)sid=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1];
       const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
       const cookie = (value, age) => ({ 'Set-Cookie': `sid=${value}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${age}${secure}` });
@@ -39,7 +40,7 @@ export function createApp(svc, { demo = null } = {}) {
       }
       if (req.method === 'POST' && path === '/api/logout') { svc.logout(token); return send(200, {}, cookie('', 0)); }
       const me = svc.whoami(token);
-      if (path === '/api/me') return send(200, { me, now: Date.now(), demo: me ? null : demo });
+      if (path === '/api/me') return send(200, { me, now: Date.now(), demo });
       if (!me) throw new AppError(401, 'Please sign in.');
       if (path === '/api/report.csv' && me.kind === 'staff') return send(200, svc.reportCsv(me, query), { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="tickets.csv"' });
       send(200, route({ method: req.method, path, me, body, query }));
