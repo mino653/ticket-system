@@ -1,55 +1,106 @@
 # Hotel tickets
 
-A ticket system for hotels. Guests tap what they need on their phone, departments work from a shared board, the GRE desk talks to guests, and the GRM keeps an eye on everything. Needs Node.js 22.13 or later. There are no packages to install.
+Guests ask for something from their phone. The right department sees it at once, does it, and the guest can follow along and reply.
 
-**Demo: https://mino653.github.io/ticket-system/** (use "Switch role" at the bottom left to see it as each person)
+There are two pages, each with its own sign-in:
 
-## Try it
+| Page | Address | Who | Sign-in |
+|---|---|---|---|
+| Guest | `/guest` | Guests in house | Room number and PIN, or the QR code on their welcome card |
+| Staff | `/staff` | Departments, guest relations (GRE) and managers (GRM) | Work email and password |
 
-    npm run demo
+**Try the demo** (made-up hotel, nothing is shared): [staff page](https://mino653.github.io/ticket-system/docs/staff.html) and [guest page](https://mino653.github.io/ticket-system/docs/guest.html). Open both in one browser and they talk to each other. The demo keeps its data in your browser, so don't use it for real guests.
 
-Open http://localhost:3000 and pick a demo account. Everything in the demo is fictional and is rebuilt on each start.
+## Put it on a server
 
-### Online demo
+You need a Linux server with [Docker](https://docs.docker.com/engine/install/) (2 GB of memory or more), and a web address such as `tickets.yourhotel.com` whose DNS A record points to that server. Ports 80 and 443 must be open.
 
-`docs/` is the same system built for GitHub Pages. It runs in the visitor's browser with a fictional hotel: changes are kept in that browser and shared between its tabs, but not between devices, and it starts fresh after a day. Pages can't run a server, so real use needs the setup below. After changing `src/` or `public/`, run `npm run build:pages` and commit `docs/`.
+```sh
+git clone https://github.com/mino653/ticket-system.git
+cd ticket-system
+./deploy/setup.sh
+```
 
-## Run it for real
+It asks for the web address and the manager's email, creates the MySQL database and its passwords, turns on HTTPS, and prints the manager's first password.
 
-    ADMIN_NAME="Your name" ADMIN_EMAIL=you@hotel.com ADMIN_PASSWORD='a long password' npm start
+Then, on the staff page:
 
-The three `ADMIN_` values are only needed the first time, to create the first GRM account. Sign in at `/#staff`, add your team, check the request types, then check guests in.
+1. Open the menu under your name to change your password and set the hotel name.
+2. **Team**: add your staff, each with a role and department.
+3. **Request types**: check what guests can ask for and how quickly it should be done.
+4. **Rooms and guests**: check in a guest and print their card. Checking them out ends their access.
 
-- `PORT` sets the port (default 3000). `DB_PATH` sets the database file (default `data/hotel.db`).
-- Run one copy of the server per database. Back the database up with `sqlite3 data/hotel.db ".backup copy.db"`.
-- Put it behind HTTPS before real use. The proxy must send `X-Forwarded-Proto: https`, which makes the sign-in cookie HTTPS-only.
+### Looking after it
+
+```sh
+./deploy/backup.sh                          # save a copy in backups/, keeps the newest 14
+./deploy/restore.sh backups/hotel-….sql.gz  # put one back (replaces everything)
+git pull && docker compose up -d --build    # update
+docker compose logs -f app                  # see what it is doing
+```
+
+For a backup every night at 3:00, run `crontab -e` and add this line with your own folder:
+
+```
+0 3 * * * /home/you/ticket-system/deploy/backup.sh
+```
+
+Keep copies of `backups/` on another machine. `.env` holds the database passwords: keep it private and don't lose it.
+
+## Use a MySQL database you already have
+
+Needs Node.js 22.13 or newer and MySQL 8.
+
+```sql
+CREATE DATABASE hotel;
+CREATE USER 'hotel'@'%' IDENTIFIED BY 'a-long-password';
+GRANT ALL ON hotel.* TO 'hotel'@'%';
+```
+
+```sh
+npm ci
+DATABASE_URL='mysql://hotel:a-long-password@localhost:3306/hotel' \
+ADMIN_EMAIL='you@yourhotel.com' ADMIN_PASSWORD='choose-one' npm start
+```
+
+The app creates its tables and the starting request types by itself. It runs on port 3000; put a proxy with HTTPS in front before real guests use it.
+
+| Setting | Meaning |
+|---|---|
+| `DATABASE_URL` (or `MYSQL_URL`) | Where the database is. Required |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME`, `HOTEL_NAME` | Only used on the first start, to create the first manager |
+| `PORT` | Default 3000 |
+| `TRUST_PROXY=1` | Set this when a proxy is in front, and only then |
+| `DB_SSL=1`, `DB_SSL_CA=file` | Encrypt the link to a database reached over the internet |
+| `DB_PRIVATE=1` | The database is on a private network, so the link is not encrypted |
 
 ## Who can do what
 
-| | Sees | Can do |
-|---|---|---|
-| Guest | Requests from their own stay | Raise, message, cancel until it is accepted, confirm and rate, reopen |
-| Staff | Their department's tickets and ones they raised | Accept, start, hold, finish, escalate, raise internal tickets |
-| Head of department | Same, plus their department's report | Also assign, change priority, move to another team |
-| GRE | All guest tickets, plus their own internal ones | Everything on guest tickets, check guests in and out |
-| GRM | Everything | Everything, plus request types, team and full reports |
+| Role | Can |
+|---|---|
+| Guest | Ask for things, add photos, chat, rate, reopen. Sees only their own stay and never internal notes |
+| Staff | Work on tickets of their own department, raise internal tickets |
+| Head of department | Also assign, change priority, move and cancel in their department, see its reports |
+| GRE | All guest tickets, check-in and check-out, guest reports |
+| GRM | Everything, plus team, request types and hotel name |
 
-Guests never see internal notes, hold reasons or staff names. A department can't confirm its own work: that is up to the person who asked, the GRE or the GRM.
+Each request type has a time to accept and a time to finish. The clock stops while a ticket is on hold. When a ticket is nearly due, the person it is assigned to is alerted. Once it is late, the head of department and the GRM are too.
 
-## Due times
+## Limits to know about
 
-- Each request type has a time to accept and a time to finish. The GRM edits both under Request types, along with the quick choices guests can tap.
-- Priority changes them: Urgent x0.5, High x0.75, Low x2. VIP guests start at High.
-- The clock stops while a ticket is on hold or done. Reopening continues from the time already used. It runs 24 hours a day.
-- Not accepted in time: the head of department and the GRE are alerted. 75% used: the person assigned and the GRE. Late: the head of department and the GRM as well. 50% over: the head of department and the GRM again. The GRE is alerted about guest tickets only.
-- Done tickets close by themselves after 24 hours.
+- Alerts show inside the staff page while it is open. SMS, WhatsApp and email are not connected; `notify` in `src/service.js` is the one place to add them.
+- Guests are checked in by hand. It is not linked to your property management system.
+- Run one copy of the app per hotel. Password-guess limits are counted in memory.
 
-Photos are shrunk in the browser and stored in the database.
+## Work on it
 
-## Changing it
+```sh
+npm run demo         # made-up hotel at http://localhost:3000, no database needed
+npm test             # fast tests on in-memory SQLite
+TEST_MYSQL_URL='mysql://user:password@localhost:3306/mysql' npm run test:mysql   # the same tests on real MySQL
+npm run build:pages  # rebuild docs/ (the online demo) after changing public/ or src/
+```
 
-- `src/service.js`: all rules. `ESCALATION`, `PRIORITY_FACTOR`, `HOLD_REASONS` and `AUTO_CLOSE_MS` are at the top. `notify()` is the single place to add SMS, WhatsApp or email.
-- `src/db.js`: tables, and the starting departments and request types.
-- `src/server.js` and `src/routes.js`: the JSON API under `/api`. A PMS integration would call `POST /api/stays` at check-in and `POST /api/stays/:id` at checkout.
-- `public/`: the screens. `staff.js` is the board and tickets, `guest.js` the guest app, `ui.js` the shared parts.
-- `npm test` runs the tests.
+`src/service.js` holds the rules, `src/db.js` the tables, `src/routes.js` the API, `public/` the two pages, `deploy/` the server setup.
+
+Includes the Figtree font (OFL), Lucide icons (ISC), qrcode-generator (MIT) and, in the demo only, sql.js (MIT).

@@ -26,10 +26,11 @@ export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
 // ---- Server
+export const PAGE = document.body.dataset.page; // 'guest' or 'staff': each talks only to its own part of the server
 export const net = { skew: 0, onSignedOut: () => {} };
 export async function api(path, body) {
   let res;
-  try { res = await fetch(`/api/${path}`, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}); }
+  try { res = await fetch(`/api/${PAGE}/${path}`, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}); }
   catch { throw new Error("Can't reach the server. Check your connection and try again."); }
   const data = await res.json();
   if (res.status === 401 && !path.endsWith('login')) net.onSignedOut();
@@ -49,9 +50,8 @@ export const dur = (ms) => { const m = Math.max(0, Math.round(ms / 60e3)); retur
 export const time = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 export const when = (t) => { const d = new Date(t), today = new Date(now()); if (d.toDateString() === today.toDateString()) return time(t); return `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })}, ${time(t)}`; };
 export const cap = (s) => s[0].toUpperCase() + s.slice(1);
-const hash = (s) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 export const avatar = (name, cls = '') => name
-  ? h('span', { class: `avatar a${hash(name) % 6} ${cls}`, title: name, 'aria-label': name, role: 'img' }, name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase())
+  ? h('span', { class: `avatar ${cls}`, title: name, 'aria-label': name, role: 'img' }, name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase())
   : h('span', { class: `avatar none ${cls}`, title: 'Nobody assigned', 'aria-label': 'Nobody assigned', role: 'img' }, icon('user'));
 export const tile = (name, dept, cls = '') => h('span', { class: `tile d${((dept - 1) % 7) + 1} ${cls}` }, icon(name));
 
@@ -111,7 +111,13 @@ export function photoPicker(label = 'Add a photo') {
   self.el = h('div', { class: 'picker' }, h('label', { class: 'pick' }, input, icon('camera'), h('span', {}, label)), box);
   return self;
 }
-export const photo = (src) => h('button', { class: 'photo', 'aria-label': 'Open photo', onclick: () => modal('Photo', h('img', { src, alt: 'Photo on this ticket' }), { wide: true }) }, h('img', { src, alt: 'Photo on this ticket' }));
+const photos = new Map(); // each photo is downloaded once
+export function photo(id) {
+  const img = h('img', { alt: 'Photo on this ticket' });
+  if (!photos.has(id)) photos.set(id, fetch(`/api/${PAGE}/photos/${id}`).then(async (r) => { if (!r.ok) throw new Error(); return URL.createObjectURL(await r.blob()); }));
+  photos.get(id).then((src) => { img.src = src; }, () => { photos.delete(id); img.alt = 'This photo could not be loaded'; });
+  return h('button', { class: 'photo', 'aria-label': 'Open photo', onclick: () => modal('Photo', h('img', { src: img.src, alt: 'Photo on this ticket' }), { wide: true }) }, img);
+}
 
 // Quick choices as tappable chips. Returns the element and a reader.
 export function chips(list, onchange) {

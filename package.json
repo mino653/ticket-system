@@ -1,14 +1,20 @@
 {
   "name": "hotel-ticketing",
-  "version": "1.0.0",
-  "description": "Hotel service ticketing for guests, GRE, GRM and internal departments, with TAT tracking",
+  "version": "2.0.0",
+  "description": "Hotel tickets for guests, guest relations and hotel departments",
   "type": "module",
   "private": true,
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
-    "start": "node --disable-warning=ExperimentalWarning src/server.js",
+    "start": "node src/server.js",
     "demo": "node --disable-warning=ExperimentalWarning src/demo.js",
     "build:pages": "node scripts/build-pages.js",
-    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js",
+    "test:mysql": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "mysql2": "^3.27.0"
   }
 }

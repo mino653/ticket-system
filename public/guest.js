@@ -9,14 +9,17 @@ const headline = (t) => ({
 const eta = (t) => t.status === 'on_hold' ? 'We will continue as soon as we can' : !LIVE.includes(t.status) ? '' : t.breached ? 'Taking longer than usual, sorry. Our team knows.' : `Expected by ${time(t.due_at)}`;
 const steps = (t) => h('div', { class: 'steps', role: 'img', 'aria-label': `Step ${STEP[t.status] + 1} of 4: ${headline(t)}` }, [0, 1, 2, 3].map((i) => h('i', { class: i <= STEP[t.status] && 'on' })));
 
+// The services in short, familiar groups. Request types the hotel adds land under their own department's group.
+const GROUPS = [['Your room', [2]], ['Food and drink', [4]], ['Front desk', [5]], ['Something not working', [3, 6]], ['Anything else', [1, 7]]];
+
 export async function guestApp(c) {
   ctx = c; seen = '';
   const hour = new Date(now()).getHours(), hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   listEl = h('div', { class: 'requests' }); asideEl = h('section', { class: 'mine', hidden: true }, h('h2', {}, 'Your requests'), listEl);
   put(ctx.root, h('div', { class: 'guest' },
-    h('header', {}, h('div', { class: 'in' }, h('div', { class: 'top' }, h('span', { class: 'room' }, icon('bed-double'), `Room ${ctx.me.room}`), ctx.account()), h('h1', {}, `${hello}, ${ctx.me.name.split(' ')[0]}`), h('p', {}, 'Tap what you need. We will take it from there.'))),
+    h('header', {}, h('div', { class: 'in' }, h('div', { class: 'top' }, h('b', {}, ctx.hotel), ctx.account()), h('h1', {}, `${hello}, ${ctx.me.name.split(' ')[0]}`), h('p', {}, `Room ${ctx.me.room}. What can we do for you?`))),
     h('main', { class: 'in' }, asideEl,
-      h('section', { class: 'services' }, h('h2', {}, 'What can we do for you?'), h('div', { class: 'grid' }, ctx.meta.categories.map((k) => h('button', { onclick: () => request(k) }, tile(k.icon, k.dept_id, 'big'), h('span', {}, k.name))))))));
+      h('div', { class: 'services' }, GROUPS.map(([name, depts]) => [name, ctx.meta.categories.filter((k) => depts.includes(k.dept_id))]).filter(([, list]) => list.length).map(([name, list]) => h('section', {}, h('h2', {}, name), h('div', { class: 'grid' }, list.map((k) => h('button', { onclick: () => request(k) }, tile(k.icon, k.dept_id), h('span', {}, k.name))))))))));
   await refresh();
 }
 export async function refresh() {

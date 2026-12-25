@@ -1,33 +1,48 @@
-// The API for signed-in users. Used by the server and by the browser-only demo.
+// The API behind both pages: /api/guest/... and /api/staff/... Each area has its own sign-in, and
+// neither accepts the other's. Used by the server and by the browser-only demo.
 import { AppError } from './service.js';
 
 export function createRoutes(svc) {
-  // [method, path, who, handler]. "staff" routes also check the role inside the service.
-  const routes = [
-    ['GET', /^\/api\/tickets$/, 'any', ({ me, query }) => svc.list(me, query)],
-    ['POST', /^\/api\/tickets$/, 'any', ({ me, body }) => svc.create(me, body)],
-    ['GET', /^\/api\/tickets\/(\d+)$/, 'any', ({ me, id }) => svc.detail(me, id)],
-    ['POST', /^\/api\/tickets\/(\d+)$/, 'any', ({ me, id, body }) => svc.act(me, id, body)],
-    ['GET', /^\/api\/meta$/, 'any', ({ me }) => svc.meta(me)],
-    ['GET', /^\/api\/alerts$/, 'staff', ({ me }) => svc.alerts(me)],
-    ['POST', /^\/api\/alerts$/, 'staff', ({ me }) => svc.readAlerts(me)],
-    ['GET', /^\/api\/report$/, 'staff', ({ me, query }) => { const { rows, ...r } = svc.report(me, query); return r; }],
-    ['GET', /^\/api\/stays$/, 'staff', ({ me }) => svc.stays(me)],
-    ['POST', /^\/api\/stays$/, 'staff', ({ me, body }) => svc.checkIn(me, body)],
-    ['POST', /^\/api\/stays\/(\d+)$/, 'staff', ({ me, id, body }) => svc.stayAction(me, id, body)],
-    ['GET', /^\/api\/users$/, 'staff', ({ me }) => svc.users(me)],
-    ['POST', /^\/api\/users$/, 'staff', ({ me, body }) => svc.addUser(me, body)],
-    ['POST', /^\/api\/users\/(\d+)$/, 'staff', ({ me, id, body }) => svc.userAction(me, id, body)],
-    ['POST', /^\/api\/categories$/, 'staff', ({ me, body }) => svc.saveCategory(me, null, body)],
-    ['POST', /^\/api\/categories\/(\d+)$/, 'staff', ({ me, id, body }) => svc.saveCategory(me, id, body)],
+  const both = [
+    ['GET', /^tickets$/, ({ me, query }) => svc.list(me, query)],
+    ['POST', /^tickets$/, ({ me, body }) => svc.create(me, body)],
+    ['GET', /^tickets\/(\d+)$/, ({ me, id }) => svc.detail(me, id)],
+    ['POST', /^tickets\/(\d+)$/, ({ me, id, body }) => svc.act(me, id, body)],
+    ['GET', /^photos\/(\d+)$/, async ({ me, id }) => ({ photo: await svc.photo(me, id) })],
+    ['GET', /^meta$/, ({ me }) => svc.meta(me)],
   ];
+  // The service checks the role (GRE, GRM, head of department) for each of these.
+  const staff = [...both,
+    ['GET', /^alerts$/, ({ me }) => svc.alerts(me)],
+    ['POST', /^alerts$/, ({ me }) => svc.readAlerts(me)],
+    ['GET', /^report$/, async ({ me, query }) => { const { rows, ...r } = await svc.report(me, query); return r; }],
+    ['GET', /^report\.csv$/, async ({ me, query }) => ({ csv: await svc.reportCsv(me, query) })],
+    ['GET', /^stays$/, ({ me }) => svc.stays(me)],
+    ['POST', /^stays$/, ({ me, body }) => svc.checkIn(me, body)],
+    ['POST', /^stays\/(\d+)$/, ({ me, id, body }) => svc.stayAction(me, id, body)],
+    ['GET', /^users$/, ({ me }) => svc.users(me)],
+    ['POST', /^users$/, ({ me, body }) => svc.addUser(me, body)],
+    ['POST', /^users\/(\d+)$/, ({ me, id, body }) => svc.userAction(me, id, body)],
+    ['POST', /^categories$/, ({ me, body }) => svc.saveCategory(me, null, body)],
+    ['POST', /^categories\/(\d+)$/, ({ me, id, body }) => svc.saveCategory(me, id, body)],
+    ['POST', /^settings$/, ({ me, body }) => svc.saveSettings(me, body)],
+    ['POST', /^password$/, ({ me, body, token }) => svc.changePassword(me, body, token)],
+  ];
+  const areas = { guest: both, staff };
 
-  return ({ method, path, me, body, query }) => {
-    for (const [m, re, who, handler] of routes) {
-      const match = re.exec(path);
-      if (!match || m !== method) continue;
-      if (who === 'staff' && me.kind !== 'staff') throw new AppError(403, 'Staff only.');
-      return handler({ me, body, query, id: match[1] });
+  // Returns { data } and, when the person signs in or out, { session }.
+  return async ({ method, path, query = {}, body = {}, token, ip, demo }) => {
+    const [, area, rest] = /^\/api\/(guest|staff)\/([\w./-]+)$/.exec(path) ?? [];
+    if (!area) throw new AppError(404, 'Not found.');
+    if (method === 'POST' && rest === 'login') return { session: await (area === 'staff' ? svc.staffLogin : svc.guestLogin)(body, ip), data: {} };
+    if (method === 'POST' && rest === 'logout') { await svc.logout(token); return { session: { token: '', maxAge: 0 }, data: {} }; }
+    let me = await svc.whoami(token);
+    if (me?.kind !== area) me = null;
+    if (method === 'GET' && rest === 'me') return { data: { me, now: Date.now(), ...await svc.settings(), demo } };
+    if (!me) throw new AppError(401, 'Please sign in.');
+    for (const [m, re, handler] of areas[area]) {
+      const match = m === method && re.exec(rest);
+      if (match) return { data: await handler({ me, body, query, token, id: match[1] }) };
     }
     throw new AppError(404, 'Not found.');
   };

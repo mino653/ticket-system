@@ -1,50 +1,36 @@
-import { DatabaseSync } from 'node:sqlite';
-import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
-
-// All times are epoch milliseconds (UTC). Durations end in _ms, policy inputs in _min.
-const SCHEMA = `
-CREATE TABLE IF NOT EXISTS departments (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);
-CREATE TABLE IF NOT EXISTS users (
-  id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE COLLATE NOCASE,
-  password TEXT NOT NULL, role TEXT NOT NULL CHECK (role IN ('grm','gre','hod','staff')),
-  dept_id INTEGER NOT NULL REFERENCES departments(id), active INTEGER NOT NULL DEFAULT 1);
-CREATE TABLE IF NOT EXISTS categories (
-  id INTEGER PRIMARY KEY, name TEXT NOT NULL, dept_id INTEGER NOT NULL REFERENCES departments(id),
-  audience TEXT NOT NULL CHECK (audience IN ('guest','internal','both')),
-  respond_min INTEGER NOT NULL, resolve_min INTEGER NOT NULL,
-  icon TEXT NOT NULL DEFAULT '', choices TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1);
-CREATE TABLE IF NOT EXISTS stays (
-  id INTEGER PRIMARY KEY, room TEXT NOT NULL, guest_name TEXT NOT NULL, vip INTEGER NOT NULL DEFAULT 0,
-  pin TEXT NOT NULL, checked_in_at INTEGER NOT NULL, checked_out_at INTEGER);
-CREATE UNIQUE INDEX IF NOT EXISTS one_stay_per_room ON stays(room) WHERE checked_out_at IS NULL;
-CREATE TABLE IF NOT EXISTS sessions (
-  token_hash TEXT PRIMARY KEY, kind TEXT NOT NULL, subject_id INTEGER NOT NULL, expires_at INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS tickets (
-  id INTEGER PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('guest','internal')),
-  title TEXT NOT NULL, details TEXT NOT NULL DEFAULT '', location TEXT NOT NULL,
-  category_id INTEGER NOT NULL REFERENCES categories(id), dept_id INTEGER NOT NULL REFERENCES departments(id),
-  priority TEXT NOT NULL, status TEXT NOT NULL,
-  stay_id INTEGER REFERENCES stays(id), requester_id INTEGER REFERENCES users(id),
-  assignee_id INTEGER REFERENCES users(id),
-  created_at INTEGER NOT NULL,
-  respond_ms INTEGER NOT NULL, responded_at INTEGER, respond_alerted INTEGER NOT NULL DEFAULT 0,
-  resolve_ms INTEGER NOT NULL, used_ms INTEGER NOT NULL DEFAULT 0, clock_since INTEGER,
-  held_ms INTEGER NOT NULL DEFAULT 0, held_since INTEGER, hold_reason TEXT,
-  tat_level INTEGER NOT NULL DEFAULT 0, escalated INTEGER NOT NULL DEFAULT 0,
-  reopened INTEGER NOT NULL DEFAULT 0, resolved_at INTEGER, closed_at INTEGER, rating INTEGER);
-CREATE INDEX IF NOT EXISTS tickets_status ON tickets(status);
-CREATE INDEX IF NOT EXISTS tickets_created ON tickets(created_at);
-CREATE TABLE IF NOT EXISTS events (
-  id INTEGER PRIMARY KEY, ticket_id INTEGER NOT NULL REFERENCES tickets(id), at INTEGER NOT NULL,
-  actor TEXT NOT NULL, actor_kind TEXT NOT NULL, type TEXT NOT NULL, text TEXT NOT NULL,
-  guest_visible INTEGER NOT NULL DEFAULT 0, photo TEXT);
-CREATE INDEX IF NOT EXISTS events_ticket ON events(ticket_id);
-CREATE TABLE IF NOT EXISTS notifications (
-  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), ticket_id INTEGER NOT NULL REFERENCES tickets(id),
-  at INTEGER NOT NULL, text TEXT NOT NULL, read INTEGER NOT NULL DEFAULT 0);
-CREATE INDEX IF NOT EXISTS notifications_user ON notifications(user_id, read);
-`;
+// Tables and starting data. The live system runs on MySQL 8. The same tables also work on SQLite,
+// which the online demo uses inside the browser.
+// Times are epoch milliseconds (UTC). Durations end in _ms, limits set by the GRM in _min.
+const TABLES = [
+  ['departments', `id ID, name VARCHAR(60) NOT NULL UNIQUE`],
+  ['users', `id ID, name VARCHAR(100) NOT NULL, email VARCHAR(200) NOT NULL UNIQUE, password VARCHAR(200) NOT NULL,
+    role VARCHAR(10) NOT NULL CHECK (role IN ('grm','gre','hod','staff')), dept_id INT NOT NULL, active TINYINT NOT NULL DEFAULT 1,
+    FOREIGN KEY (dept_id) REFERENCES departments(id)`],
+  ['categories', `id ID, name VARCHAR(40) NOT NULL, dept_id INT NOT NULL,
+    audience VARCHAR(10) NOT NULL CHECK (audience IN ('guest','internal','both')), respond_min INT NOT NULL, resolve_min INT NOT NULL,
+    icon VARCHAR(40) NOT NULL DEFAULT '', choices VARCHAR(500) NOT NULL DEFAULT '', active TINYINT NOT NULL DEFAULT 1,
+    FOREIGN KEY (dept_id) REFERENCES departments(id)`],
+  // active_room is only filled while the guest is in house, so the database itself refuses two guests in one room.
+  ['stays', `id ID, room VARCHAR(20) NOT NULL, guest_name VARCHAR(100) NOT NULL, vip TINYINT NOT NULL DEFAULT 0, pin VARCHAR(200) NOT NULL,
+    checked_in_at BIGINT NOT NULL, checked_out_at BIGINT,
+    active_room VARCHAR(20) GENERATED ALWAYS AS (CASE WHEN checked_out_at IS NULL THEN room END) STORED UNIQUE`],
+  ['sessions', `token_hash CHAR(64) PRIMARY KEY, kind VARCHAR(10) NOT NULL, subject_id INT NOT NULL, expires_at BIGINT NOT NULL`, ['expires_at', 'subject_id']],
+  ['tickets', `id ID, kind VARCHAR(10) NOT NULL CHECK (kind IN ('guest','internal')), title VARCHAR(120) NOT NULL, details TEXT NOT NULL,
+    location VARCHAR(80) NOT NULL, category_id INT NOT NULL, dept_id INT NOT NULL, priority VARCHAR(10) NOT NULL, status VARCHAR(20) NOT NULL,
+    stay_id INT, requester_id INT, assignee_id INT, created_at BIGINT NOT NULL,
+    respond_ms BIGINT NOT NULL, responded_at BIGINT, respond_alerted TINYINT NOT NULL DEFAULT 0,
+    resolve_ms BIGINT NOT NULL, used_ms BIGINT NOT NULL DEFAULT 0, clock_since BIGINT,
+    held_ms BIGINT NOT NULL DEFAULT 0, held_since BIGINT, hold_reason VARCHAR(80),
+    tat_level TINYINT NOT NULL DEFAULT 0, escalated TINYINT NOT NULL DEFAULT 0, reopened INT NOT NULL DEFAULT 0,
+    resolved_at BIGINT, closed_at BIGINT, rating TINYINT,
+    FOREIGN KEY (category_id) REFERENCES categories(id), FOREIGN KEY (dept_id) REFERENCES departments(id), FOREIGN KEY (stay_id) REFERENCES stays(id),
+    FOREIGN KEY (requester_id) REFERENCES users(id), FOREIGN KEY (assignee_id) REFERENCES users(id)`, ['status', 'created_at']],
+  ['events', `id ID, ticket_id INT NOT NULL, at BIGINT NOT NULL, actor VARCHAR(100) NOT NULL, actor_kind VARCHAR(10) NOT NULL, type VARCHAR(20) NOT NULL,
+    text TEXT NOT NULL, guest_visible TINYINT NOT NULL DEFAULT 0, photo MEDIUMTEXT, FOREIGN KEY (ticket_id) REFERENCES tickets(id)`],
+  ['notifications', `id ID, user_id INT NOT NULL, ticket_id INT NOT NULL, at BIGINT NOT NULL, text VARCHAR(500) NOT NULL, is_read TINYINT NOT NULL DEFAULT 0,
+    FOREIGN KEY (user_id) REFERENCES users(id), FOREIGN KEY (ticket_id) REFERENCES tickets(id)`],
+  ['settings', `name VARCHAR(40) PRIMARY KEY, value VARCHAR(500) NOT NULL`],
+];
 
 // Starting catalogue: [request type, who can raise it, accept within (min), finish within (min), icon, quick choices].
 const CATALOGUE = {
@@ -79,20 +65,22 @@ const CATALOGUE = {
     ['Lost & found', 'both', 15, 240, 'search', 'Lost in my room|Lost in the hotel|Found an item']],
 };
 
-export function openDb(path) {
-  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
-  const db = new DatabaseSync(path);
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;');
-  db.exec(SCHEMA);
-  // Columns added after the first release.
-  const add = (table, column, type) => { if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`); };
-  add('categories', 'icon', "TEXT NOT NULL DEFAULT ''"); add('categories', 'choices', "TEXT NOT NULL DEFAULT ''"); add('events', 'photo', 'TEXT');
-  if (!db.prepare('SELECT 1 FROM departments').get()) {
-    for (const [dept, cats] of Object.entries(CATALOGUE)) {
-      const id = db.prepare('INSERT INTO departments (name) VALUES (?)').run(dept).lastInsertRowid;
-      for (const [name, audience, a, b, icon, choices] of cats)
-        db.prepare('INSERT INTO categories (name, dept_id, audience, respond_min, resolve_min, icon, choices) VALUES (?,?,?,?,?,?,?)').run(name, id, audience, a, b, icon, choices);
-    }
+// Creates whatever is missing. Safe to run on every start.
+export async function setup(db) {
+  const my = db.dialect === 'mysql';
+  for (const [name, columns, indexes = []] of TABLES) {
+    const id = my ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY';
+    const inline = my ? indexes.map((c) => `, INDEX (${c})`).join('') : '';
+    await db.exec(`CREATE TABLE IF NOT EXISTS ${name} (${columns.replace('id ID', `id ${id}`)}${inline})${my ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci' : ''}`);
   }
+  if (!my) for (const [table, column] of [['tickets', 'status'], ['tickets', 'created_at'], ['events', 'ticket_id'], ['notifications', 'user_id']]) await db.exec(`CREATE INDEX IF NOT EXISTS ${table}_${column} ON ${table}(${column})`);
+  await db.tx(async (q) => {
+    if (await q.get('SELECT 1 AS yes FROM departments LIMIT 1')) return;
+    for (const [dept, cats] of Object.entries(CATALOGUE)) {
+      const { id } = await q.run('INSERT INTO departments (name) VALUES (?)', dept);
+      for (const [name, audience, a, b, icon, choices] of cats)
+        await q.run('INSERT INTO categories (name, dept_id, audience, respond_min, resolve_min, icon, choices) VALUES (?,?,?,?,?,?,?)', name, id, audience, a, b, icon, choices);
+    }
+  });
   return db;
 }

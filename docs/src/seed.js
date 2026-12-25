@@ -1,11 +1,11 @@
 // Fills an empty database with a fictional hotel: two weeks of finished tickets and a live floor.
 import { createService } from './service.js';
 
-export function seedDemo(db) {
+export async function seedDemo(db) {
   let clock = Date.now();
   const svc = createService(db, { now: () => clock });
-  const cats = Object.fromEntries(db.prepare('SELECT id, name FROM categories').all().map((c) => [c.name, c.id]));
-  const depts = Object.fromEntries(db.prepare('SELECT id, name FROM departments').all().map((d) => [d.name, d.id]));
+  const cats = Object.fromEntries((await db.all('SELECT id, name FROM categories')).map((c) => [c.name, c.id]));
+  const depts = Object.fromEntries((await db.all('SELECT id, name FROM departments')).map((d) => [d.name, d.id]));
   const PASSWORD = 'demo1234';
   const people = [
     ['Meera Nair', 'grm', 'Guest Relations'], ['Arjun Das', 'gre', 'Guest Relations'], ['Sofia Lobo', 'gre', 'Guest Relations'],
@@ -16,33 +16,33 @@ export function seedDemo(db) {
   const U = {};
   for (const [name, role, dept] of people) {
     const first = name.split(' ')[0];
-    const { id } = svc.insertUser({ name, role, dept_id: depts[dept], email: `${first.toLowerCase()}@demo.hotel`, password: PASSWORD });
+    const { id } = await svc.insertUser({ name, role, dept_id: depts[dept], email: `${first.toLowerCase()}@demo.hotel`, password: PASSWORD });
     U[first] = { kind: 'staff', id, name, role, dept_id: depts[dept] };
   }
   const start = clock, MIN = 60e3, at = (minsAgo) => { clock = start - minsAgo * MIN; };
   at(13.5 * 1440);
   const S = {}; let guestPin;
   for (const [room, guest_name, vip] of [['204', 'Karan Mehta'], ['311', 'Elena Rossi'], ['412', 'Ananya Rao', true], ['508', 'James Okoye'], ['615', 'Hana Suzuki'], ['701', 'Omar Haddad', true]]) {
-    const s = svc.checkIn(U.Meera, { room, guest_name, vip }); if (room === '412') guestPin = s.pin;
+    const s = await svc.checkIn(U.Meera, { room, guest_name, vip }); if (room === '412') guestPin = s.pin;
     S[room] = { kind: 'guest', role: 'guest', stay_id: s.id, name: guest_name, room };
   }
   const workers = { 'Housekeeping': ['Ravi', 'Anita'], 'Engineering': ['Suresh'], 'Food & Beverage': ['Neha'], 'Front Office': ['Tom'], 'IT': ['Priya'], 'Security': ['Dev'], 'Guest Relations': ['Arjun', 'Sofia'] };
-  const deptOf = Object.fromEntries(db.prepare('SELECT c.name, d.name AS dept FROM categories c JOIN departments d ON d.id = c.dept_id').all().map((r) => [r.name, r.dept]));
+  const deptOf = Object.fromEntries((await db.all('SELECT c.name, d.name AS dept FROM categories c JOIN departments d ON d.id = c.dept_id')).map((r) => [r.name, r.dept]));
 
   // Two weeks of finished work. A fixed pattern, so every start looks the same.
-  const choicesOf = Object.fromEntries(db.prepare('SELECT name, choices FROM categories').all().map((c) => [c.name, c.choices.split('|')]));
+  const choicesOf = Object.fromEntries((await db.all('SELECT name, choices FROM categories')).map((c) => [c.name, c.choices.split('|')]));
   const guestCats = ['Towels & toiletries', 'Room service', 'Air conditioning', 'Wi-Fi', 'Room cleaning', 'Luggage & taxi', 'Towels & toiletries', 'Plumbing', 'Room service', 'Laundry', 'Bill & checkout', 'Lights & TV', 'Room cleaning'];
   const innerCats = ['Systems & printers', 'Equipment repair', 'Public area cleaning'];
   const speed = [0.5, 0.8, 0.6, 1.3, 0.7, 0.9, 0.45, 1.1, 0.65, 0.85, 0.75];
   const rooms = Object.keys(S);
   for (let i = 0, from = 13 * 1440; from > 700; i++, from -= [95, 210, 60, 320, 140, 180][i % 6]) {
     const inner = i % 6 === 5, cat = inner ? innerCats[(i / 6 | 0) % 3] : guestCats[(i * 5) % 13], team = workers[deptOf[cat]], w = U[team[i % team.length]];
-    const policy = db.prepare('SELECT respond_min r, resolve_min z FROM categories WHERE id = ?').get(cats[cat]), g = S[rooms[i % rooms.length]], title = choicesOf[cat][i % choicesOf[cat].length];
+    const policy = await db.get('SELECT respond_min AS r, resolve_min AS z FROM categories WHERE id = ?', cats[cat]), g = S[rooms[i % rooms.length]], title = choicesOf[cat][i % choicesOf[cat].length];
     at(from);
-    const t = inner ? svc.create(U.Tom, { kind: 'internal', category_id: cats[cat], title, location: ['Lobby', 'Back office', 'Main kitchen'][i % 3] }) : svc.create(g, { category_id: cats[cat], title });
-    at(from - policy.r * [0.4, 0.7, 1.2, 0.5][i % 4]); svc.act(w, t.id, { action: 'start' });
-    at(from - policy.z * speed[i % 11]); svc.act(w, t.id, { action: 'resolve', note: 'Completed and checked' });
-    at(from - policy.z * speed[i % 11] - 5); svc.act(inner ? U.Tom : g, t.id, { action: 'close', rating: [5, 4, 5, 3, 5, 4, 5][i % 7] });
+    const t = inner ? await svc.create(U.Tom, { kind: 'internal', category_id: cats[cat], title, location: ['Lobby', 'Back office', 'Main kitchen'][i % 3] }) : await svc.create(g, { category_id: cats[cat], title });
+    at(from - policy.r * [0.4, 0.7, 1.2, 0.5][i % 4]); await svc.act(w, t.id, { action: 'start' });
+    at(from - policy.z * speed[i % 11]); await svc.act(w, t.id, { action: 'resolve', note: 'Completed and checked' });
+    at(from - policy.z * speed[i % 11] - 5); await svc.act(inner ? U.Tom : g, t.id, { action: 'close', rating: [5, 4, 5, 3, 5, 4, 5][i % 7] });
   }
 
   // What is on the floor right now: [minutes ago, who asked, ticket, [[minutes ago, who, action, extra]]].
@@ -65,11 +65,13 @@ export function seedDemo(db) {
     [3, S[311], { category_id: cats['Towels & toiletries'], title: 'Pillows', details: 'One extra soft pillow.' }, []],
     [2, S[701], { category_id: cats['Luggage & taxi'], title: 'Airport transfer', details: 'Car for 6 pm, three bags.' }, []],
   ];
-  const steps = live.flatMap(([t, who, body, acts]) => { const ref = {}; return [[t, () => { ref.id = svc.create(who, body).id; }], ...acts.map(([m, w, action, extra]) => [m, () => svc.act(w, ref.id, { action, ...extra })])]; });
-  db.exec('DELETE FROM notifications');
-  for (const [m, fn] of steps.sort((a, b) => b[0] - a[0])) { at(m); svc.sweep(); fn(); }
-  clock = start; svc.sweep();
-  db.exec('UPDATE notifications SET read = 1 WHERE id <= (SELECT max(id) - 12 FROM notifications)');
+  const steps = live.flatMap(([t, who, body, acts]) => { const ref = {}; return [[t, async () => { ref.id = (await svc.create(who, body)).id; }], ...acts.map(([m, w, action, extra]) => [m, () => svc.act(w, ref.id, { action, ...extra })])]; });
+  await db.exec('DELETE FROM notifications');
+  for (const [m, fn] of steps.sort((a, b) => b[0] - a[0])) { at(m); await svc.sweep(); await fn(); }
+  clock = start; await svc.sweep();
+  const { m } = await db.get('SELECT max(id) AS m FROM notifications');
+  await db.run('UPDATE notifications SET is_read = 1 WHERE id <= ?', m - 12);
+  await svc.saveSettings(U.Meera, { hotel: 'Hotel Sample' });
 
   // One-click accounts for the sign-in page.
   return {

@@ -1,3 +1,4 @@
+import qrcode from './qr.js';
 import { h, put, icon, api, toast, attempt, modal, closeModal, ask, form, control, select, menu, chips, photoPicker, photo, avatar, tile, dur, time, when, now, cap, $, $$ } from './ui.js';
 
 export const STATUS = { open: 'New', acknowledged: 'Accepted', in_progress: 'In progress', on_hold: 'On hold', resolved: 'Done', closed: 'Closed', cancelled: 'Cancelled' };
@@ -16,22 +17,21 @@ const VIEWS = {
   all: ['All tickets', 'inbox', () => true], mine: ['Assigned to me', 'user', (t) => t.assignee_id === me.id], free: ['Unassigned', 'circle-dashed', (t) => !t.assignee_id && LIVE.includes(t.status)],
   reply: ['Waiting for reply', 'message-circle', waiting], late: ['Late', 'clock', late], raised: ['Created by me', 'pencil', (t) => t.requester_id === me.id],
 };
-const inView = (t) => S.dept ? t.dept_id === S.dept : VIEWS[S.view][2](t);
+const inView = (t) => VIEWS[S.view][2](t) && (!S.dept || t.dept_id === S.dept);
 
 // ---- Frame
 export async function staffApp(c) {
   ctx = c; me = c.me; meta = c.meta; unread = null; drawn = ''; Object.assign(S, { page: 'board', view: 'all', dept: 0, kind: '', q: '', col: '' });
   nav = h('nav', { 'aria-label': 'Main' }); main = h('main'); bell = h('button', { class: 'ghost square bell', 'aria-label': 'Alerts', onclick: attempt(showAlerts) }, icon('bell'));
-  put(ctx.root, h('div', { class: 'frame' }, h('aside', { class: 'side' }, h('div', { class: 'brand' }, h('span', { class: 'logo' }, icon('concierge-bell')), 'Hotel tickets'), nav, ctx.account()), main));
+  put(ctx.root, h('div', { class: 'frame' }, h('aside', { class: 'side' }, h('div', { class: 'brand' }, h('span', { class: 'logo' }, icon('concierge-bell')), h('span', {}, ctx.hotel)), nav, ctx.account()), main));
   tickets = await api('tickets'); await go('board'); await alerts();
 }
 function drawNav() {
   const item = (label, ic, on, run, n, hot) => h('button', { 'aria-current': on && 'page', onclick: attempt(run) }, ic, h('span', {}, label), n > 0 && h('em', { class: hot && 'hot' }, n));
-  const views = Object.entries(VIEWS).filter(([k]) => !(k === 'reply' && !lead()));
+  const views = Object.entries(VIEWS).filter(([k]) => !(k === 'reply' && !lead()) && !(k === 'raised' && lead()));
   put(nav, 
-    ...views.map(([k, v]) => item(v[0], icon(v[1]), S.page === 'board' && !S.dept && S.view === k, () => { S.view = k; S.dept = 0; return go('board'); }, tickets.filter(v[2]).length, k === 'late' || k === 'reply')),
-    ...(lead() ? [h('h3', {}, 'Departments'), ...meta.departments.map((d) => item(d.name, h('i', { class: `dot d${d.id}` }), S.page === 'board' && S.dept === d.id, () => { S.dept = d.id; return go('board'); }, tickets.filter((t) => t.dept_id === d.id && LIVE.includes(t.status)).length))] : []),
-    h('h3', {}, 'More'),
+    ...views.map(([k, v]) => item(v[0], icon(v[1]), S.page === 'board' && S.view === k, () => { S.view = k; return go('board'); }, tickets.filter(v[2]).length, k === 'late' || k === 'reply')),
+    h('hr'),
     ...[['rooms', 'Rooms and guests', 'bed-double', lead()], ['history', 'Closed tickets', 'history', true], ['reports', 'Reports', 'chart-column', me.role !== 'staff'], ['team', 'Team', 'users', me.role === 'grm'], ['types', 'Request types', 'settings', me.role === 'grm']]
       .filter((x) => x[3]).map(([k, l, ic]) => item(l, icon(ic), S.page === k, () => go(k))));
 }
@@ -56,7 +56,7 @@ async function alerts() {
 }
 async function showAlerts() {
   const a = await alerts();
-  menu(bell, [h('div', { class: 'alerts' }, h('b', {}, 'Alerts'), a.items.length ? a.items.map((i) => h('button', { class: !i.read && 'new', onclick: (e) => { e.currentTarget.closest('[popover]').hidePopover(); attempt(() => openTicket(i.ticket_id))(); } }, h('span', {}, i.text), h('time', {}, when(i.at)))) : h('p', {}, 'Nothing yet.'))]);
+  menu(bell, [h('div', { class: 'alerts' }, h('b', {}, 'Alerts'), a.items.length ? a.items.map((i) => h('button', { class: !i.is_read && 'new', onclick: (e) => { e.currentTarget.closest('[popover]').hidePopover(); attempt(() => openTicket(i.ticket_id))(); } }, h('span', {}, i.text), h('time', {}, when(i.at)))) : h('p', {}, 'Nothing yet.'))]);
   if (a.unread) { await api('alerts', {}); await alerts(); }
 }
 
@@ -67,9 +67,9 @@ function boardPage() {
   const redraw = () => { drawn = ''; drawBoard(); };
   const seg = (key, opts, cls = '') => { const el = h('div', { class: `seg ${cls}` }, opts.map(([v, l, ic]) => h('button', { 'aria-pressed': String(S[key] === v), 'aria-label': l, title: ic ? l : null, onclick: (e) => { S[key] = v; $$('button', el).forEach((b) => b.setAttribute('aria-pressed', 'false')); e.currentTarget.setAttribute('aria-pressed', 'true'); redraw(); } }, ic ? icon(ic) : l))); return el; };
   main.className = 'boardpage';
-  put(main, bar(S.dept ? meta.departments.find((d) => d.id === S.dept).name : VIEWS[S.view][0]),
+  put(main, bar(VIEWS[S.view][0]),
     h('div', { class: 'tools' }, h('label', { class: 'search' }, icon('search'), h('input', { type: 'search', placeholder: 'Search room, guest or ticket', 'aria-label': 'Search tickets', value: S.q, oninput: (e) => { S.q = e.target.value; clearTimeout(wait); wait = setTimeout(redraw, 120); } })),
-      seg('kind', [['', 'All'], ['guest', 'Guest'], ['internal', 'Internal']]), h('span', { class: 'fill' }), seg('layout', [['board', 'Board', 'layout-grid'], ['list', 'List', 'list']], 'icons')), boardEl);
+      seg('kind', [['', 'All'], ['guest', 'Guest'], ['internal', 'Internal']]), lead() && select([[0, 'All departments'], ...meta.departments.map((d) => [d.id, d.name])], S.dept, { 'aria-label': 'Department', onchange: (e) => { S.dept = Number(e.target.value); redraw(); } }), h('span', { class: 'fill' }), seg('layout', [['board', 'Board', 'layout-grid'], ['list', 'List', 'list']], 'icons')), boardEl);
   drawBoard();
 }
 function drawBoard() {
@@ -79,10 +79,10 @@ function drawBoard() {
   if (sig === drawn) return; drawn = sig;
   const focus = document.activeElement?.dataset?.id, scroll = $('.columns', boardEl)?.scrollLeft;
   const by = Object.groupBy(rows, (t) => t.status);
-  const empty = !rows.length && h('div', { class: 'empty' }, icon(q || S.kind ? 'search' : 'circle-check'), h('b', {}, q || S.kind ? 'No tickets match' : 'All clear'), h('p', {}, q || S.kind ? 'Try another search or filter.' : 'New tickets will appear here.'));
+  const empty = !rows.length && h('div', { class: 'empty' }, icon(q || S.kind || S.dept ? 'search' : 'circle-check'), h('b', {}, q || S.kind || S.dept ? 'No tickets match' : 'All clear'), h('p', {}, q || S.kind || S.dept ? 'Try another search or filter.' : 'New tickets will appear here.'), !tickets.length && lead() && h('div', { class: 'chips' }, h('button', { onclick: () => go('rooms') }, icon('bed-double'), 'Check in guests'), me.role === 'grm' && h('button', { onclick: () => go('team') }, icon('users'), 'Add your team')));
   const tabs = h('div', { class: 'coltabs' }, [['', 'All', rows.length], ...COLUMNS.map((c) => [c, STATUS[c], by[c]?.length ?? 0])].map(([k, l, n]) => h('button', { 'aria-pressed': String(S.col === k), onclick: () => { S.col = k; drawBoard(); } }, l, h('em', {}, n))));
   boardEl.className = `boardwrap ${S.layout}`;
-  put(boardEl, tabs, S.layout === 'board'
+  put(boardEl, tickets.length ? tabs : '', !tickets.length ? empty : S.layout === 'board'
     ? h('div', { class: `columns ${S.col ? 'one' : ''}` }, COLUMNS.map((c) => column(c, by[c] ?? [])), empty && h('div', { class: 'only-small' }, empty))
     : empty || h('div', { class: 'table' }, h('table', {}, h('thead', {}, h('tr', {}, ['Ticket', 'Where', 'Department', 'Assigned to', 'Status', 'Due'].map((x) => h('th', {}, x)))),
       h('tbody', {}, rows.filter((t) => !S.col || t.status === S.col).map((t) => h('tr', { onclick: attempt(() => openTicket(t.id)) }, h('td', {}, h('div', { class: 'cell' }, tile(t.icon, t.dept_id), h('div', {}, h('button', { class: 'plain', 'data-id': t.id }, t.title), h('small', {}, `${t.code}, ${t.category}`, flags(t))))), h('td', {}, t.location, t.guest_name && h('small', {}, t.guest_name)), h('td', {}, t.dept), h('td', {}, h('div', { class: 'cell' }, avatar(t.assignee, 'sm'), t.assignee ?? h('span', { class: 'muted' }, 'Nobody'))), h('td', {}, pill(t.status)), h('td', {}, due(t))))))));
@@ -100,9 +100,10 @@ function due(t) {
 const card = (t) => h('button', { class: 'card', draggable: 'true', 'data-id': t.id, onclick: attempt(() => openTicket(t.id)),
   ondragstart: (e) => { dragging = t; e.dataTransfer.setData('text/plain', t.code); e.dataTransfer.effectAllowed = 'move'; e.currentTarget.classList.add('drag'); $$('.column').forEach((c) => c.classList.toggle('can', !!move(t, c.dataset.status))); },
   ondragend: (e) => { dragging = null; e.currentTarget.classList.remove('drag'); $$('.column').forEach((c) => c.classList.remove('can', 'over')); } },
-h('span', { class: 'head' }, tile(t.icon, t.dept_id), h('span', { class: 'where' }, h('b', {}, t.location), h('small', {}, t.guest_name ?? t.dept)), waiting(t) && h('span', { class: 'ping', title: 'Guest is waiting for a reply' }, icon('message-circle'))),
-h('span', { class: 'title' }, t.title, t.title !== t.category && h('small', {}, t.category)), (t.vip || t.escalated || ['urgent', 'high'].includes(t.priority)) && h('span', { class: 'flags' }, flags(t)),
-h('span', { class: 'foot' }, due(t), avatar(t.assignee, 'sm')));
+h('span', { class: 'head' }, h('b', {}, t.location), t.vip && h('span', { class: 'flag vip', title: 'VIP guest' }, icon('crown')), h('span', { class: 'fill' }), due(t)),
+h('span', { class: 'title' }, t.title),
+(waiting(t) || t.escalated || t.priority === 'urgent' || (t.priority === 'high' && !t.vip)) && h('span', { class: 'flags' }, waiting(t) && h('span', { class: 'flag urgent' }, icon('message-circle'), 'Waiting for reply'), flags({ ...t, vip: false, priority: t.vip && t.priority === 'high' ? '' : t.priority })),
+h('span', { class: `foot d${((t.dept_id - 1) % 7) + 1}` }, icon(t.icon), h('small', {}, t.category), avatar(t.assignee, 'sm')));
 // Which action does dropping a ticket on a column mean?
 function move(t, to) {
   const step = { open: { resolved: 'reopen' }, acknowledged: { open: 'acknowledge' }, in_progress: { open: 'start', acknowledged: 'start', on_hold: 'resume' }, on_hold: { acknowledged: 'hold', in_progress: 'hold' }, resolved: { acknowledged: 'resolve', in_progress: 'resolve' } }[to]?.[t.status];
@@ -199,7 +200,16 @@ async function newTicket(kind = lead() ? 'guest' : 'internal', stayId) {
 // ---- Rooms
 async function roomsPage() {
   const rows = await api('stays'); main.className = 'plainpage';
-  const pin = (s) => modal(`Room ${s.room} is ready`, [h('p', { class: 'intro' }, 'Give the guest this PIN. It is shown only once, and you can make a new one at any time.'), h('p', { class: 'bigpin' }, s.pin), h('p', { class: 'intro' }, 'Guest sign-in page: ', h('b', {}, `${location.origin}${location.pathname}?room=${encodeURIComponent(s.room)}`)), h('footer', {}, h('button', { class: 'primary', onclick: closeModal }, 'Done'))]);
+  // A card the desk can print: scanning the code opens the guest page with the room filled in.
+  const pin = (s) => {
+    const link = new URL(document.body.dataset.guest, location.href); link.hash = ''; link.search = `?room=${encodeURIComponent(s.room)}`;
+    const qr = qrcode(0, 'M'); qr.addData(link.href); qr.make();
+    const n = qr.getModuleCount(), NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), path = document.createElementNS(NS, 'path');
+    let d = ''; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
+    svg.setAttribute('viewBox', `-4 -4 ${n + 8} ${n + 8}`); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'QR code for the guest page'); path.setAttribute('d', d); svg.append(path);
+    modal(`Room ${s.room} is ready`, [h('div', { class: 'welcome' }, h('b', {}, ctx.hotel), h('p', {}, `Welcome, ${s.guest_name}`), h('p', {}, 'Scan to ask for anything you need'), svg, h('div', { class: 'codes' }, h('div', {}, 'Room', h('b', {}, s.room)), h('div', {}, 'PIN', h('b', { class: 'bigpin' }, s.pin))), h('small', {}, link.href)),
+      h('p', { class: 'intro' }, 'The PIN is shown only now. You can make a new one at any time.'), h('footer', {}, h('button', { onclick: () => print() }, icon('printer'), 'Print card'), h('button', { class: 'primary', onclick: closeModal }, 'Done'))]);
+  };
   const checkIn = () => ask('Check in a guest', [{ name: 'room', label: 'Room number', required: true, max: 20 }, { name: 'guest_name', label: 'Guest name', required: true, max: 100 }, { name: 'vip', label: 'VIP guest', type: 'checkbox' }], 'Check in', async (d) => { const s = await api('stays', d); await roomsPage(); pin(s); });
   put(main, bar('Rooms and guests', h('button', { onclick: checkIn }, icon('key-round'), h('span', {}, 'Check in'))), h('div', { class: 'page' }, rows.length ? h('div', { class: 'rooms' }, rows.map((s) => {
     const mine = tickets.filter((t) => t.stay_id === s.id);
@@ -228,7 +238,7 @@ async function reportsPage() {
   const days = Array.from({ length: n }, (_, i) => { const a = new Date(today); a.setDate(a.getDate() - (n - 1 - i)); const b = new Date(a); b.setDate(b.getDate() + 1); return { a, count: r.created.filter((t) => t >= a && t < b).length }; }), max = Math.max(1, ...days.map((d) => d.count));
   const stat = (l, v, s) => h('div', {}, h('span', {}, l), h('b', {}, v), h('small', {}, s));
   const top = [...r.categories].sort((a, b) => b.total - a.total).slice(0, 7), most = Math.max(1, ...top.map((x) => x.total));
-  const csv = attempt(async () => { const res = await fetch(`/api/report.csv?days=${S.days}`); if (!res.ok) throw new Error((await res.json()).error); const url = URL.createObjectURL(await res.blob()); h('a', { href: url, download: 'tickets.csv' }).click(); setTimeout(() => URL.revokeObjectURL(url), 1e3); });
+  const csv = attempt(async () => { const res = await fetch(`/api/staff/report.csv?days=${S.days}`); if (!res.ok) throw new Error((await res.json()).error); const url = URL.createObjectURL(await res.blob()); h('a', { href: url, download: 'tickets.csv' }).click(); setTimeout(() => URL.revokeObjectURL(url), 1e3); });
   const table = (name, rows) => h('div', { class: 'table' }, h('table', {}, h('thead', {}, h('tr', {}, [name, 'Tickets', 'Still open', 'Average time', 'Done on time', 'Rating'].map((x, i) => h('th', { class: i && 'num' }, x)))), h('tbody', {}, rows.map((x) => h('tr', { class: 'still' }, h('td', {}, x.name), [x.total, x.open, x.avg_resolve_ms == null ? 'n/a' : dur(x.avg_resolve_ms), pct(x.tat_pct), x.rating ? x.rating.toFixed(1) : 'n/a'].map((v) => h('td', { class: 'num' }, v)))))));
   put(main, bar('Reports', select([[7, 'Last 7 days'], [30, 'Last 30 days'], [90, 'Last 90 days']], S.days, { 'aria-label': 'Period', onchange: attempt((e) => { S.days = Number(e.target.value); return reportsPage(); }) }), h('button', { onclick: csv }, icon('download'), h('span', {}, 'Export'))),
     h('div', { class: 'page' }, o.total ? [h('div', { class: 'stats' }, stat('Tickets', o.total, `${o.open} still open`), stat('Average time to finish', o.avg_resolve_ms == null ? 'n/a' : dur(o.avg_resolve_ms), 'Not counting time on hold'), stat('Done on time', pct(o.tat_pct), `${o.met} of ${o.judged}`), stat('Guest rating', o.rating ? o.rating.toFixed(1) : 'n/a', `${o.ratings} ratings, out of 5`)),
