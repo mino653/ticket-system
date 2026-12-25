@@ -80,7 +80,7 @@ The app creates its tables and the starting request types by itself. It runs on 
 |---|---|
 | Guest | Ask for things, add photos, chat, rate, reopen. Sees only their own stay and never internal notes |
 | Staff | Work on tickets of their own department, raise internal tickets |
-| Head of department | Also assign, change priority, move and cancel in their department, see its reports |
+| Head of department | Also assign, change priority and move tickets in their department, see its reports |
 | GRE | All guest tickets, check-in and check-out, guest reports |
 | GRM | Everything, plus team, request types and hotel name |
 
