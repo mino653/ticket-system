@@ -164,14 +164,15 @@ function rules(q, now, attempts) {
       s.guest_name, s.room, s.vip,
       (SELECT count(*) FROM events e WHERE e.ticket_id = t.id AND e.type = 'comment' AND e.guest_visible = 1) AS messages,
       (SELECT e.actor_kind FROM events e WHERE e.ticket_id = t.id AND e.type = 'comment' AND e.guest_visible = 1 ORDER BY e.id DESC LIMIT 1) AS last_from,
-      (SELECT e.text FROM events e WHERE e.ticket_id = t.id AND e.type = 'comment' AND e.guest_visible = 1 ORDER BY e.id DESC LIMIT 1) AS last_message FROM tickets t
+      (SELECT e.text FROM events e WHERE e.ticket_id = t.id AND e.type = 'comment' AND e.guest_visible = 1 ORDER BY e.id DESC LIMIT 1) AS last_message,
+      (SELECT e.at FROM events e WHERE e.ticket_id = t.id AND e.type = 'comment' AND e.guest_visible = 1 ORDER BY e.id DESC LIMIT 1) AS last_at FROM tickets t
     JOIN categories c ON c.id = t.category_id JOIN departments d ON d.id = t.dept_id
     LEFT JOIN users a ON a.id = t.assignee_id LEFT JOIN users r ON r.id = t.requester_id LEFT JOIN stays s ON s.id = t.stay_id`;
 
   function view(me, t) {
     const n = now(), used = usedMs(t, n);
     const v = {
-      id: t.id, code: code(t), kind: t.kind, title: t.title, details: t.details, location: t.location, category: t.category, icon: t.icon, messages: t.messages, last_from: t.last_from, last_message: t.last_message,
+      id: t.id, code: code(t), kind: t.kind, title: t.title, details: t.details, location: t.location, category: t.category, icon: t.icon, messages: t.messages, last_from: t.last_from, last_message: t.last_message, last_at: t.last_at,
       dept: t.dept, status: t.status, created_at: t.created_at, resolved_at: t.resolved_at, closed_at: t.closed_at, rating: t.rating,
       due_at: t.clock_since == null ? null : t.clock_since + t.resolve_ms - t.used_ms, breached: used > t.resolve_ms,
     };

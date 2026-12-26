@@ -37,10 +37,10 @@ export async function api(path, body) {
   if (!res.ok) throw new Error(data.error);
   return data;
 }
-export function toast(msg, action) {
+export function toast(msg, action, ms = 4500) {
   const t = $('#toast'); if (t.matches(':popover-open')) t.hidePopover(); // reopening lifts it above any dialog
   put(t, msg, action ? h('button', { onclick: () => { t.hidePopover(); action[1](); } }, action[0]) : '');
-  t.showPopover(); clearTimeout(toast.timer); toast.timer = setTimeout(() => t.matches(':popover-open') && t.hidePopover(), 4500);
+  t.showPopover(); clearTimeout(toast.timer); toast.timer = setTimeout(() => t.matches(':popover-open') && t.hidePopover(), ms);
 }
 // On a computer, Enter sends and Shift+Enter starts a new line. On a phone Enter stays a new line.
 export const sendOnEnter = (e) => { if (e.key === 'Enter' && !e.isComposing && (e.ctrlKey || e.metaKey || (!e.shiftKey && matchMedia('(pointer: fine)').matches))) { e.preventDefault(); e.currentTarget.form.requestSubmit(); } };

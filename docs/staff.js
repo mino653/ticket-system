@@ -51,7 +51,10 @@ export async function refresh() {
 async function alerts() {
   const a = await api('alerts');
   put(bell, icon('bell'), ...(a.unread ? [h('em', {}, a.unread > 99 ? '99+' : a.unread)] : []));
-  if (unread != null && a.unread > unread && a.items[0] && !($('#drawer').open && a.items[0].ticket_id === openId)) toast(a.items[0].text, ['Open', () => openTicket(a.items[0].ticket_id)]);
+  if (unread != null && a.unread > unread && a.items[0] && !($('#drawer').open && a.items[0].ticket_id === openId)) {
+    const n = a.items[0], t = /new message from the guest/.test(n.text) && tickets.find((x) => x.id === n.ticket_id && waiting(x));
+    toast(t ? `${t.location}: ${said(t)}` : n.text, ['Open', () => openTicket(n.ticket_id)], t ? 12e3 : undefined);
+  }
   unread = a.unread; return a;
 }
 async function showAlerts() {
@@ -78,14 +81,15 @@ function drawBoard() {
   const sig = JSON.stringify([rows.map(({ used_ms, held_ms, ...t }) => t), S.layout, S.col, Math.floor(now() / 60e3)]);
   if (sig === drawn) return; drawn = sig;
   const focus = document.activeElement?.dataset?.id, scroll = $('.columns', boardEl)?.scrollLeft;
-  const by = Object.groupBy(rows, (t) => t.status);
+  const fresh = (t) => waiting(t) ? t.last_at : 0;
+  const by = Object.groupBy(rows.toSorted((a, b) => fresh(b) - fresh(a)), (t) => t.status);
   const empty = !rows.length && h('div', { class: 'empty' }, icon(q || S.kind || S.dept ? 'search' : 'circle-check'), h('b', {}, q || S.kind || S.dept ? 'No tickets match' : 'All clear'), h('p', {}, q || S.kind || S.dept ? 'Try another search or filter.' : 'New tickets will appear here.'), !tickets.length && lead() && h('div', { class: 'chips' }, h('button', { onclick: () => go('rooms') }, icon('bed-double'), 'Check in guests'), me.role === 'grm' && h('button', { onclick: () => go('team') }, icon('users'), 'Add your team')));
   const tabs = h('div', { class: 'coltabs' }, [['', 'All', rows.length], ...COLUMNS.map((c) => [c, STATUS[c], by[c]?.length ?? 0])].map(([k, l, n]) => h('button', { 'aria-pressed': String(S.col === k), onclick: () => { S.col = k; drawBoard(); } }, l, h('em', {}, n))));
   boardEl.className = `boardwrap ${S.layout}`;
   put(boardEl, tickets.length ? tabs : '', !tickets.length ? empty : S.layout === 'board'
     ? h('div', { class: `columns ${S.col ? 'one' : ''}` }, COLUMNS.map((c) => column(c, by[c] ?? [])), empty && h('div', { class: 'only-small' }, empty))
     : empty || h('div', { class: 'table' }, h('table', {}, h('thead', {}, h('tr', {}, ['Ticket', 'Where', 'Department', 'Assigned to', 'Status', 'Due'].map((x) => h('th', {}, x)))),
-      h('tbody', {}, rows.filter((t) => !S.col || t.status === S.col).map((t) => h('tr', { onclick: attempt(() => openTicket(t.id)) }, h('td', {}, h('div', { class: 'cell' }, tile(t.icon, t.dept_id), h('div', {}, h('button', { class: 'plain', 'data-id': t.id }, t.title), h('small', {}, `${t.code}, ${t.category}`, flags(t))))), h('td', {}, t.location, t.guest_name && h('small', {}, t.guest_name)), h('td', {}, t.dept), h('td', {}, h('div', { class: 'cell' }, avatar(t.assignee, 'sm'), t.assignee ?? h('span', { class: 'muted' }, 'Nobody'))), h('td', {}, pill(t.status)), h('td', {}, due(t))))))));
+      h('tbody', {}, rows.filter((t) => !S.col || t.status === S.col).map((t) => h('tr', { onclick: attempt(() => openTicket(t.id)) }, h('td', {}, h('div', { class: 'cell' }, tile(t.icon, t.dept_id), h('div', {}, h('button', { class: 'plain', 'data-id': t.id }, t.title), h('small', {}, `${t.code}, ${t.category}`, flags(t)), preview(t)))), h('td', {}, t.location, t.guest_name && h('small', {}, t.guest_name)), h('td', {}, t.dept), h('td', {}, h('div', { class: 'cell' }, avatar(t.assignee, 'sm'), t.assignee ?? h('span', { class: 'muted' }, 'Nobody'))), h('td', {}, pill(t.status)), h('td', {}, due(t))))))));
   if (scroll) $('.columns', boardEl).scrollLeft = scroll;
   if (focus) $(`[data-id="${focus}"]`, boardEl)?.focus();
 }
@@ -98,12 +102,15 @@ function due(t) {
   return left < 0 ? h('span', { class: 'due late' }, icon('clock'), `${dur(-left)} late`) : h('span', { class: `due ${left < t.resolve_ms / 4 ? 'soon' : ''}` }, icon('clock'), left < 60 * 60e3 ? `${dur(left)} left` : `Due ${when(t.due_at)}`);
 }
 // A card shows one mark at most: whatever needs attention first.
-const mark = (t) => { const m = t.escalated ? ['urgent', 'arrow-up-right', 'Escalated'] : t.priority === 'urgent' ? ['urgent', 'flag', 'Urgent'] : waiting(t) ? ['urgent', 'message-circle', 'Reply'] : t.priority === 'high' && !t.vip ? ['high', 'flag', 'High'] : null; return m && h('span', { class: `flag ${m[0]}` }, icon(m[1]), m[2]); };
-const card = (t) => h('button', { class: 'card', draggable: 'true', 'data-id': t.id, onclick: attempt(() => openTicket(t.id)),
+const said = (t) => t.last_message || 'Sent a photo';
+const preview = (t) => waiting(t) && h('span', { class: 'said', title: 'New message from the guest' }, icon('message-circle'), h('span', {}, said(t)));
+const mark = (t) => { const m = t.escalated ? ['urgent', 'arrow-up-right', 'Escalated'] : t.priority === 'urgent' ? ['urgent', 'flag', 'Urgent'] : t.priority === 'high' && !t.vip ? ['high', 'flag', 'High'] : null; return m && h('span', { class: `flag ${m[0]}` }, icon(m[1]), m[2]); };
+const card = (t) => h('button', { class: `card ${waiting(t) ? 'waiting' : ''}`, draggable: 'true', 'data-id': t.id, onclick: attempt(() => openTicket(t.id)),
   ondragstart: (e) => { dragging = t; e.dataTransfer.setData('text/plain', t.code); e.dataTransfer.effectAllowed = 'move'; e.currentTarget.classList.add('drag'); $$('.column').forEach((c) => c.classList.toggle('can', !!move(t, c.dataset.status))); },
   ondragend: (e) => { dragging = null; e.currentTarget.classList.remove('drag'); $$('.column').forEach((c) => c.classList.remove('can', 'over')); } },
 h('span', { class: 'head' }, h('b', {}, t.location), t.vip && h('span', { class: 'flag vip', title: 'VIP guest' }, icon('crown')), h('span', { class: 'fill' }), avatar(t.assignee, 'sm')),
 h('span', { class: 'title', title: `${t.category}: ${t.title}` }, t.title),
+preview(t),
 h('span', { class: 'foot' }, due(t), h('span', { class: 'fill' }), mark(t)));
 // Which action does dropping a ticket on a column mean?
 function move(t, to) {
