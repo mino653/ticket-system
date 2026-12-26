@@ -11,6 +11,8 @@ There are two pages, each with its own sign-in:
 
 **Try the demo** (made-up hotel, nothing is shared): [staff page](https://mino653.github.io/ticket-system/docs/staff.html) and [guest page](https://mino653.github.io/ticket-system/docs/guest.html). Open both in one browser and they talk to each other. The demo keeps its data in your browser, so don't use it for real guests.
 
+**New to servers?** [GUIDE.md](GUIDE.md) sets it up step by step on your own computer and explains the login, sign-up and chat API.
+
 ## Put it online from your phone (Railway)
 
 No server to look after. [Railway](https://railway.com) runs the app and the MySQL database, with HTTPS. It is a paid service: check [its prices](https://railway.com/pricing) first.

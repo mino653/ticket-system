@@ -30,7 +30,7 @@ function drawNav() {
   const item = (label, ic, on, run, n, hot) => h('button', { 'aria-current': on && 'page', onclick: attempt(run) }, ic, h('span', {}, label), n > 0 && h('em', { class: hot && 'hot' }, n));
   const views = Object.entries(VIEWS).filter(([k]) => !(k === 'reply' && !lead()) && !(k === 'raised' && lead()));
   put(nav, 
-    ...views.map(([k, v]) => item(v[0], icon(v[1]), S.page === 'board' && S.view === k, () => { S.view = k; return go('board'); }, tickets.filter(v[2]).length, k === 'late' || k === 'reply')),
+    ...views.map(([k, v]) => item(v[0], icon(v[1]), S.page === 'board' && S.view === k, () => { S.view = k; return go('board'); }, tickets.filter(v[2]).length, k === 'late')),
     h('hr'),
     ...[['rooms', 'Rooms and guests', 'bed-double', lead()], ['history', 'Closed tickets', 'history', true], ['reports', 'Reports', 'chart-column', me.role !== 'staff'], ['team', 'Team', 'users', me.role === 'grm'], ['types', 'Request types', 'settings', me.role === 'grm']]
       .filter((x) => x[3]).map(([k, l, ic]) => item(l, icon(ic), S.page === k, () => go(k))));
@@ -97,13 +97,14 @@ function due(t) {
   const left = t.resolve_ms - t.used_ms;
   return left < 0 ? h('span', { class: 'due late' }, icon('clock'), `${dur(-left)} late`) : h('span', { class: `due ${left < t.resolve_ms / 4 ? 'soon' : ''}` }, icon('clock'), left < 60 * 60e3 ? `${dur(left)} left` : `Due ${when(t.due_at)}`);
 }
+// A card shows one mark at most: whatever needs attention first.
+const mark = (t) => { const m = t.escalated ? ['urgent', 'arrow-up-right', 'Escalated'] : t.priority === 'urgent' ? ['urgent', 'flag', 'Urgent'] : waiting(t) ? ['urgent', 'message-circle', 'Reply'] : t.priority === 'high' && !t.vip ? ['high', 'flag', 'High'] : null; return m && h('span', { class: `flag ${m[0]}` }, icon(m[1]), m[2]); };
 const card = (t) => h('button', { class: 'card', draggable: 'true', 'data-id': t.id, onclick: attempt(() => openTicket(t.id)),
   ondragstart: (e) => { dragging = t; e.dataTransfer.setData('text/plain', t.code); e.dataTransfer.effectAllowed = 'move'; e.currentTarget.classList.add('drag'); $$('.column').forEach((c) => c.classList.toggle('can', !!move(t, c.dataset.status))); },
   ondragend: (e) => { dragging = null; e.currentTarget.classList.remove('drag'); $$('.column').forEach((c) => c.classList.remove('can', 'over')); } },
-h('span', { class: 'head' }, h('b', {}, t.location), t.vip && h('span', { class: 'flag vip', title: 'VIP guest' }, icon('crown')), h('span', { class: 'fill' }), due(t)),
-h('span', { class: 'title' }, t.title),
-(waiting(t) || t.escalated || t.priority === 'urgent' || (t.priority === 'high' && !t.vip)) && h('span', { class: 'flags' }, waiting(t) && h('span', { class: 'flag urgent' }, icon('message-circle'), 'Waiting for reply'), flags({ ...t, vip: false, priority: t.vip && t.priority === 'high' ? '' : t.priority })),
-h('span', { class: `foot d${((t.dept_id - 1) % 7) + 1}` }, icon(t.icon), h('small', {}, t.category), avatar(t.assignee, 'sm')));
+h('span', { class: 'head' }, h('b', {}, t.location), t.vip && h('span', { class: 'flag vip', title: 'VIP guest' }, icon('crown')), h('span', { class: 'fill' }), avatar(t.assignee, 'sm')),
+h('span', { class: 'title', title: `${t.category}: ${t.title}` }, t.title),
+h('span', { class: 'foot' }, due(t), h('span', { class: 'fill' }), mark(t)));
 // Which action does dropping a ticket on a column mean?
 function move(t, to) {
   const step = { open: { resolved: 'reopen' }, acknowledged: { open: 'acknowledge' }, in_progress: { open: 'start', acknowledged: 'start', on_hold: 'resume' }, on_hold: { acknowledged: 'hold', in_progress: 'hold' }, resolved: { acknowledged: 'resolve', in_progress: 'resolve' } }[to]?.[t.status];
@@ -178,7 +179,7 @@ function composer(t) {
   const send = h('button', { class: 'primary' }), quick = h('div', { class: 'chips' }, ['On our way', 'What time suits you?', '15 more minutes'].map((x) => h('button', { type: 'button', onclick: () => { box.value = x; box.focus(); } }, x)));
   const mode = () => { box.placeholder = toGuest ? `Write to ${t.guest_name}` : guest ? 'Only staff can see this' : 'Write an update'; put(send, icon(toGuest ? 'send' : guest ? 'lock-keyhole' : 'send'), toGuest ? 'Send to guest' : guest ? 'Save note' : 'Send'); f.classList.toggle('internal', guest && !toGuest); quick.hidden = !toGuest; $$('.seg button', f).forEach((b, i) => b.setAttribute('aria-pressed', String((i === 0) === toGuest))); };
   const f = h('form', { class: 'composer staff', onsubmit: attempt(async (e) => { e.preventDefault(); if (send.disabled) return; if (!box.value.trim() && !cam.photo) return box.focus(); send.disabled = true; try { await api(`tickets/${t.id}`, { action: 'comment', note: box.value, to_guest: toGuest, photo: cam.photo }); box.value = ''; cam.clear(); await refresh(); E.thread.scrollTop = E.thread.scrollHeight; } finally { send.disabled = false; } }) },
-    guest && h('div', { class: 'row' }, h('div', { class: 'seg' }, h('button', { type: 'button', onclick: () => { toGuest = true; mode(); } }, 'Reply to guest'), h('button', { type: 'button', onclick: () => { toGuest = false; mode(); } }, 'Internal note'))), box, h('div', { class: 'row' }, cam.el, quick, h('span', { class: 'fill' }), send));
+    guest && h('div', { class: 'row' }, h('div', { class: 'seg' }, h('button', { type: 'button', onclick: () => { toGuest = true; mode(); } }, 'Reply to guest'), h('button', { type: 'button', onclick: () => { toGuest = false; mode(); } }, 'Internal note'))), h('div', { class: 'box' }, box, h('div', { class: 'row' }, cam.el, quick, h('span', { class: 'fill' }), send)));
   mode(); return f;
 }
 
@@ -219,7 +220,7 @@ async function roomsPage() {
     return h('article', { class: 'roomcard' }, h('header', {}, h('b', { class: 'no' }, s.room), s.vip === 1 && h('span', { class: 'flag vip' }, icon('crown'), 'VIP'), h('button', { class: 'ghost square', 'aria-label': `Options for room ${s.room}`, onclick: (e) => menu(e.currentTarget, [
       { label: 'Make a new PIN', icon: 'key-round', run: () => ask('Make a new PIN?', [], 'Make new PIN', async () => pin(await api(`stays/${s.id}`, { action: 'pin' })), { intro: 'The old PIN stops working and the guest has to sign in again.' }) },
       { label: 'Check out', icon: 'log-out', danger: true, run: () => ask(`Check out ${s.guest_name}?`, [], 'Check out', async () => { await api(`stays/${s.id}`, { action: 'checkout' }); closeModal(); await roomsPage(); }, { intro: s.open_tickets ? `They have ${s.open_tickets} open ticket${s.open_tickets > 1 ? 's' : ''}, which will stay with the departments.` : 'Their access ends straight away.' }) }]) }, icon('ellipsis'))),
-    h('p', {}, s.guest_name), h('div', { class: 'list' }, mine.slice(0, 3).map((t) => h('button', { class: 'other', onclick: attempt(() => openTicket(t.id)) }, h('span', {}, t.title), pill(t.status))), !mine.length && h('small', {}, 'No open tickets')), h('button', { onclick: attempt(() => newTicket('guest', s.id)) }, icon('plus'), 'New ticket'));
+    h('p', {}, s.guest_name), h('div', { class: 'list' }, mine.slice(0, 3).map((t) => h('button', { class: 'other', onclick: attempt(() => openTicket(t.id)) }, h('span', {}, t.title), pill(t.status))), !mine.length && h('small', {}, 'No open tickets')), h('button', { class: 'ghost add', onclick: attempt(() => newTicket('guest', s.id)) }, icon('plus'), 'New ticket'));
   })) : h('div', { class: 'empty' }, icon('bed-double'), h('b', {}, 'No guests checked in'), h('button', { class: 'primary', onclick: checkIn }, 'Check in a guest'))));
 }
 
