@@ -1,0 +1,8 @@
+{
+  "name": "Hotel tickets",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+  "postCreateCommand": "npm install",
+  "postAttachCommand": "curl -sf http://localhost:3000/healthz >/dev/null || npm run demo",
+  "forwardPorts": [3000],
+  "portsAttributes": { "3000": { "label": "Hotel tickets", "onAutoForward": "openBrowser" } }
+}

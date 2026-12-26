@@ -2,6 +2,20 @@
 
 Written for a Windows PC. Do the parts in order: each one works on its own.
 
+## Can't install anything? Run it in your browser
+
+Use this on a computer that isn't yours. It needs only your GitHub account.
+
+1. Use a private window (**Ctrl + Shift + N** in Chrome or Edge), so closing it signs you out.
+2. Open https://codespaces.new/mino653/ticket-system, sign in and click **Create codespace**.
+3. Wait a few minutes. The server installs and starts by itself.
+4. The app opens in a new tab. If the browser blocks it, open the **Ports** tab at the bottom and click the globe icon next to port 3000.
+5. Add `/staff` or `/guest` to the end of the address to switch screens.
+
+To try the API, open a second terminal there and run `node examples/try-api.mjs`.
+The address works only for you while signed in. Data is reset whenever the server restarts.
+When you finish, stop the codespace at https://github.com/codespaces to save your free hours.
+
 ## How the pieces fit
 
 ```
