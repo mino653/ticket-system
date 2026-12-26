@@ -1,5 +1,5 @@
 import qrcode from './qr.js';
-import { h, put, icon, api, toast, attempt, modal, closeModal, ask, form, control, select, menu, chips, photoPicker, photo, avatar, tile, dur, time, when, now, cap, $, $$ } from './ui.js';
+import { h, put, icon, api, toast, attempt, modal, closeModal, ask, form, sendOnEnter, control, select, menu, chips, photoPicker, photo, avatar, tile, dur, time, when, now, cap, $, $$ } from './ui.js';
 
 export const STATUS = { open: 'New', acknowledged: 'Accepted', in_progress: 'In progress', on_hold: 'On hold', resolved: 'Done', closed: 'Closed', cancelled: 'Cancelled' };
 const COLUMNS = ['open', 'acknowledged', 'in_progress', 'on_hold', 'resolved'];
@@ -51,7 +51,7 @@ export async function refresh() {
 async function alerts() {
   const a = await api('alerts');
   put(bell, icon('bell'), ...(a.unread ? [h('em', {}, a.unread > 99 ? '99+' : a.unread)] : []));
-  if (unread != null && a.unread > unread && a.items[0]) toast(a.items[0].text, ['Open', () => openTicket(a.items[0].ticket_id)]);
+  if (unread != null && a.unread > unread && a.items[0] && !($('#drawer').open && a.items[0].ticket_id === openId)) toast(a.items[0].text, ['Open', () => openTicket(a.items[0].ticket_id)]);
   unread = a.unread; return a;
 }
 async function showAlerts() {
@@ -150,7 +150,7 @@ async function fill() {
   const mineSide = (e) => e.actor_kind === 'staff';
   put(E.thread, h('div', { class: `bubble ${first.actor_kind === 'staff' ? 'me' : ''}` }, h('b', {}, first.actor), h('p', {}, h('strong', {}, t.title), t.details && `\n${t.details}`), first.photo && photo(first.photo), h('time', {}, when(t.created_at))),
     ...t.events.slice(1).map((e) => e.type === 'comment'
-      ? h('div', { class: `bubble ${mineSide(e) ? 'me' : ''} ${!e.guest_visible ? 'internal' : ''}` }, h('b', {}, e.actor, !e.guest_visible && h('span', {}, icon('lock-keyhole'), 'Internal')), e.text && h('p', {}, e.text), e.photo && photo(e.photo), h('time', {}, when(e.at)))
+      ? h('div', { class: `bubble ${mineSide(e) ? 'me' : ''} ${!e.guest_visible ? 'internal' : ''}` }, h('b', {}, e.actor, !e.guest_visible && h('span', {}, icon('lock-keyhole'), 'Internal')), e.text && h('p', {}, e.text), e.photo && photo(e.photo), h('time', {}, when(e.at), t.kind === 'guest' && e.guest_visible && mineSide(e) && ' · Sent to guest'))
       : h('div', { class: `moment ${e.type === 'alert' ? 'alert' : ''}` }, e.actor_kind === 'system' ? e.text : [h('b', {}, e.actor), ` ${/^(Accepted|Assigned|Unassigned|Started|Continued|Done|Reopened|Cancelled|Confirmed|Escalated|Priority|Moved|On hold)/.test(e.text) ? e.text[0].toLowerCase() + e.text.slice(1) : e.text}`], h('time', {}, when(e.at)))));
   if (atEnd) E.thread.scrollTop = E.thread.scrollHeight;
   if (!can('comment')) put(E.compose); else if (!E.compose.firstChild) E.compose.append(composer(t));
@@ -166,15 +166,18 @@ async function fill() {
     edit('reroute', 'Request type', catOptions(t.kind), t.category_id, (v) => ({ action: 'reroute', category_id: Number(v) })), prop('Department', h('b', {}, t.dept)),
     t.hold_reason && prop('Waiting for', h('b', {}, t.hold_reason)), t.rating && prop('Guest rating', h('b', { class: 'rating' }, icon('star'), `${t.rating} out of 5`)),
     t.guest_name && h('section', {}, h('h3', {}, 'Guest'), h('div', { class: 'who' }, avatar(t.guest_name), h('div', {}, h('b', {}, t.guest_name), h('small', {}, t.location, t.vip && ', VIP'))),
+      demoGuest(t) && h('button', { onclick: () => window.open(`${document.body.dataset.guest}?view=${demoGuest(t).room}&t=${t.id}`, '_blank', 'noopener') }, icon('arrow-up-right'), "Open this guest's screen"),
       tickets.filter((x) => x.stay_id === t.stay_id && x.id !== t.id).slice(0, 4).map((x) => h('button', { class: 'other', onclick: attempt(() => openTicket(x.id)) }, h('span', {}, x.title), pill(x.status)))),
     h('section', {}, h('h3', {}, 'Times'), [['Created', when(t.created_at)], ['Accepted', t.responded_at ? `after ${dur(t.responded_at - t.created_at)}` : 'Not yet'], ['Working time', `${dur(used_ms)} of ${dur(t.resolve_ms)}`], held_ms > 0 && ['On hold', dur(held_ms)], t.requester && ['Created by', t.requester]].filter(Boolean).map(([k, v]) => h('div', { class: 'line' }, h('span', {}, k), h('b', {}, v)))));
 }
+// Demo only: each made-up guest's own page can be opened to check what reaches them.
+const demoGuest = (t) => ctx.demo?.guests?.find((g) => g.stay_id === t.stay_id);
 function composer(t) {
   const guest = t.kind === 'guest'; let toGuest = guest;
-  const box = h('textarea', { rows: 2, 'aria-label': 'Message', maxlength: 2000, onkeydown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) e.currentTarget.form.requestSubmit(); } }), cam = photoPicker('Photo');
+  const box = h('textarea', { rows: 2, 'aria-label': 'Message', maxlength: 2000, onkeydown: sendOnEnter }), cam = photoPicker('Photo');
   const send = h('button', { class: 'primary' }), quick = h('div', { class: 'chips' }, ['On our way', 'What time suits you?', '15 more minutes'].map((x) => h('button', { type: 'button', onclick: () => { box.value = x; box.focus(); } }, x)));
   const mode = () => { box.placeholder = toGuest ? `Write to ${t.guest_name}` : guest ? 'Only staff can see this' : 'Write an update'; put(send, icon(toGuest ? 'send' : guest ? 'lock-keyhole' : 'send'), toGuest ? 'Send to guest' : guest ? 'Save note' : 'Send'); f.classList.toggle('internal', guest && !toGuest); quick.hidden = !toGuest; $$('.seg button', f).forEach((b, i) => b.setAttribute('aria-pressed', String((i === 0) === toGuest))); };
-  const f = h('form', { class: 'composer staff', onsubmit: attempt(async (e) => { e.preventDefault(); if (!box.value.trim() && !cam.photo) return box.focus(); send.disabled = true; try { await api(`tickets/${t.id}`, { action: 'comment', note: box.value, to_guest: toGuest, photo: cam.photo }); box.value = ''; cam.clear(); await refresh(); E.thread.scrollTop = E.thread.scrollHeight; } finally { send.disabled = false; } }) },
+  const f = h('form', { class: 'composer staff', onsubmit: attempt(async (e) => { e.preventDefault(); if (send.disabled) return; if (!box.value.trim() && !cam.photo) return box.focus(); send.disabled = true; try { await api(`tickets/${t.id}`, { action: 'comment', note: box.value, to_guest: toGuest, photo: cam.photo }); box.value = ''; cam.clear(); await refresh(); E.thread.scrollTop = E.thread.scrollHeight; } finally { send.disabled = false; } }) },
     guest && h('div', { class: 'row' }, h('div', { class: 'seg' }, h('button', { type: 'button', onclick: () => { toGuest = true; mode(); } }, 'Reply to guest'), h('button', { type: 'button', onclick: () => { toGuest = false; mode(); } }, 'Internal note'))), box, h('div', { class: 'row' }, cam.el, quick, h('span', { class: 'fill' }), send));
   mode(); return f;
 }

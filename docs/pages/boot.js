@@ -15,7 +15,7 @@ const driver = {
 const db = sqliteAdapter(driver);
 
 // Saved in localStorage, so reloads keep your changes and the guest page and staff page see each other.
-const KEY = 'hotel-tickets-demo-3', DAY = 86400e3;
+const KEY = 'hotel-tickets-demo-4', DAY = 86400e3;
 const toText = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192)); return btoa(s); };
 const toBytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
@@ -40,6 +40,8 @@ await lock(async () => {
 });
 const svc = createService(db), route = createRoutes(svc);
 setInterval(() => sync(() => svc.sweep()), 15e3);
+// Another tab saved something: show it at once instead of at the next check.
+addEventListener('storage', (e) => { if (e.key === KEY) dispatchEvent(new Event('data-changed')); });
 
 const PAGE = document.body.dataset.page, TOKEN = `hotel-tickets-${PAGE}`; // per tab, so each tab can be a different person
 globalThis.demoExtras = { reset: () => { localStorage.removeItem(KEY); sessionStorage.removeItem(TOKEN); location.href = location.pathname; } };

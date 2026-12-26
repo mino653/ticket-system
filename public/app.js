@@ -36,13 +36,16 @@ async function start() {
   const r = await api('me'); net.skew = r.now - Date.now(); demo = r.demo && { ...r.demo, ...globalThis.demoExtras }; me = r.me; hotel = r.hotel; clearInterval(timer);
   document.title = `${hotel}: ${PAGE === 'guest' ? 'guest services' : 'staff tickets'}`;
   if (!me) return false;
-  await startApp({ root, me, hotel, meta: await api('meta'), account });
+  await startApp({ root, me, hotel, demo, meta: await api('meta'), account });
   timer = setInterval(() => !document.hidden && refresh().catch(() => {}), 5e3);
   return true;
 }
+addEventListener('data-changed', () => me && refresh().catch(() => {})); // demo: another tab saved something
 document.addEventListener('visibilitychange', () => { if (!document.hidden && me) refresh().catch(() => {}); }); // catch up as soon as the phone wakes
 try {
-  if (!(await start())) {
+  const signedIn = await start(), view = demo && PAGE === 'guest' && demo.guests?.find((g) => g.room === query.get('view'));
+  if (view && me?.room !== view.room) { stop(); me = null; await enter(view); }
+  else if (!signedIn) {
     // The demo signs in by itself. The live system always asks.
     const a = demo && !query.has('room') && (PAGE === 'guest' ? demo.guest : demo.staff.find((x) => x.as === (query.get('as') ?? 'gre')));
     if (a) await enter(a); else login();

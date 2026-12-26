@@ -42,6 +42,8 @@ export function toast(msg, action) {
   put(t, msg, action ? h('button', { onclick: () => { t.hidePopover(); action[1](); } }, action[0]) : '');
   t.showPopover(); clearTimeout(toast.timer); toast.timer = setTimeout(() => t.matches(':popover-open') && t.hidePopover(), 4500);
 }
+// On a computer, Enter sends and Shift+Enter starts a new line. On a phone Enter stays a new line.
+export const sendOnEnter = (e) => { if (e.key === 'Enter' && !e.isComposing && (e.ctrlKey || e.metaKey || (!e.shiftKey && matchMedia('(pointer: fine)').matches))) { e.preventDefault(); e.currentTarget.form.requestSubmit(); } };
 export const attempt = (fn) => async (e) => { try { return await fn(e); } catch (x) { toast(x.message); } };
 
 // ---- Words

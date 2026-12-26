@@ -21,9 +21,10 @@ export async function seedDemo(db) {
   }
   const start = clock, MIN = 60e3, at = (minsAgo) => { clock = start - minsAgo * MIN; };
   at(13.5 * 1440);
-  const S = {}; let guestPin;
+  const S = {}, guests = []; let guestPin;
   for (const [room, guest_name, vip] of [['204', 'Karan Mehta'], ['311', 'Elena Rossi'], ['412', 'Ananya Rao', true], ['508', 'James Okoye'], ['615', 'Hana Suzuki'], ['701', 'Omar Haddad', true]]) {
     const s = await svc.checkIn(U.Meera, { room, guest_name, vip }); if (room === '412') guestPin = s.pin;
+    guests.push({ label: `Guest, room ${room}`, room, pin: s.pin, stay_id: s.id });
     S[room] = { kind: 'guest', role: 'guest', stay_id: s.id, name: guest_name, room };
   }
   const workers = { 'Housekeeping': ['Ravi', 'Anita'], 'Engineering': ['Suresh'], 'Food & Beverage': ['Neha'], 'Front Office': ['Tom'], 'IT': ['Priya'], 'Security': ['Dev'], 'Guest Relations': ['Arjun', 'Sofia'] };
@@ -76,6 +77,6 @@ export async function seedDemo(db) {
   // One-click accounts for the sign-in page.
   return {
     staff: [['GRE desk', 'arjun', 'gre'], ['GRM (manager)', 'meera', 'grm'], ['Head of housekeeping', 'lakshmi', 'hod'], ['Housekeeping staff', 'ravi', 'staff'], ['Engineering staff', 'suresh', 'engineering']].map(([label, n, as]) => ({ label, as, email: `${n}@demo.hotel`, password: PASSWORD })),
-    guest: { label: 'Guest, room 412', room: '412', pin: guestPin },
+    guest: { label: 'Guest, room 412', room: '412', pin: guestPin }, guests,
   };
 }

@@ -1,6 +1,6 @@
-import { h, put, icon, api, toast, attempt, modal, closeModal, form, chips, photoPicker, photo, tile, dur, time, when, now, $ } from './ui.js';
+import { h, put, icon, api, toast, attempt, modal, closeModal, form, sendOnEnter, chips, photoPicker, photo, tile, dur, time, when, now, $ } from './ui.js';
 
-let ctx, listEl, asideEl, seen = '';
+let ctx, listEl, asideEl, seen = '', replies = null;
 const full = (t) => t.title === t.category ? t.title : `${t.category}: ${t.title}`;
 const LIVE = ['open', 'acknowledged', 'in_progress', 'on_hold'];
 const STEP = { open: 0, acknowledged: 1, in_progress: 2, on_hold: 2, resolved: 3, closed: 3 };
@@ -9,22 +9,28 @@ const headline = (t) => ({
 const eta = (t) => t.status === 'on_hold' ? 'We will continue as soon as we can' : !LIVE.includes(t.status) ? '' : t.breached ? 'Taking longer than usual, sorry. Our team knows.' : `Expected by ${time(t.due_at)}`;
 const steps = (t) => h('div', { class: 'steps', role: 'img', 'aria-label': `Step ${STEP[t.status] + 1} of 4: ${headline(t)}` }, [0, 1, 2, 3].map((i) => h('i', { class: i <= STEP[t.status] && 'on' })));
 
-// The services in short, familiar groups. Request types the hotel adds land under their own department's group.
-const GROUPS = [['Your room', [2]], ['Food and drink', [4]], ['Front desk', [5]], ['Something not working', [3, 6]], ['Anything else', [1, 7]]];
+// Departments in the order guests need them: room, food, front desk, repairs, then the rest.
+const ORDER = [2, 4, 5, 3, 6, 1, 7];
 
 export async function guestApp(c) {
-  ctx = c; seen = '';
+  ctx = c; seen = ''; replies = null;
   const hour = new Date(now()).getHours(), hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   listEl = h('div', { class: 'requests' }); asideEl = h('section', { class: 'mine', hidden: true }, h('h2', {}, 'Your requests'), listEl);
   put(ctx.root, h('div', { class: 'guest' },
     h('header', {}, h('div', { class: 'in' }, h('div', { class: 'top' }, h('b', {}, ctx.hotel), ctx.account()), h('h1', {}, `${hello}, ${ctx.me.name.split(' ')[0]}`), h('p', {}, `Room ${ctx.me.room}. What can we do for you?`))),
     h('main', { class: 'in' }, asideEl,
-      h('div', { class: 'services' }, GROUPS.map(([name, depts]) => [name, ctx.meta.categories.filter((k) => depts.includes(k.dept_id))]).filter(([, list]) => list.length).map(([name, list]) => h('section', {}, h('h2', {}, name), h('div', { class: 'grid' }, list.map((k) => h('button', { onclick: () => request(k) }, tile(k.icon, k.dept_id), h('span', {}, k.name))))))))));
+      h('section', { class: 'services' }, h('h2', {}, 'What do you need?'), h('div', { class: 'grid' }, ORDER.flatMap((d) => ctx.meta.categories.filter((k) => k.dept_id === d)).map((k) => h('button', { onclick: () => request(k) }, tile(k.icon, k.dept_id), h('span', {}, k.name))))))));
   await refresh();
+  const wanted = Number(new URLSearchParams(location.search).get('t'));
+  if (wanted) await open(wanted).catch((e) => toast(e.message));
 }
 export async function refresh() {
   const all = await api('tickets'), sig = JSON.stringify(all) + Math.floor(now() / 60e3);
   if (sig !== seen) { seen = sig; draw(all); }
+  const latest = new Map(all.filter((t) => t.last_from === 'staff').map((t) => [t.id, t.last_message]));
+  const fresh = replies && [...latest].find(([id, text]) => replies.get(id) !== text && !($('#drawer').open && id === openId));
+  replies = latest;
+  if (fresh) toast('New message from the hotel', ['Open', () => open(fresh[0])]);
   if (openId && $('#drawer').open) await fill();
 }
 function draw(all) {
@@ -68,8 +74,9 @@ async function fill() {
   else put(foot, t.rating ? h('p', { class: 'thanks' }, `You rated this ${t.rating} out of 5. Thank you.`) : '');
 }
 function composer(act) {
-  const cam = photoPicker('Photo'), box = h('textarea', { rows: 1, 'aria-label': 'Message to the hotel', placeholder: 'Message the hotel', maxlength: 2000 });
-  return h('form', { class: 'composer', onsubmit: attempt(async (e) => { e.preventDefault(); if (!box.value.trim() && !cam.photo) return box.focus(); await act({ action: 'comment', note: box.value, photo: cam.photo }); box.value = ''; cam.clear(); }) },
+  const cam = photoPicker('Photo'), box = h('textarea', { rows: 1, 'aria-label': 'Message to the hotel', placeholder: 'Message the hotel', maxlength: 2000, onkeydown: sendOnEnter });
+  let busy = false;
+  return h('form', { class: 'composer', onsubmit: attempt(async (e) => { e.preventDefault(); if (busy) return; if (!box.value.trim() && !cam.photo) return box.focus(); busy = true; try { await act({ action: 'comment', note: box.value, photo: cam.photo }); box.value = ''; cam.clear(); } finally { busy = false; } }) },
     cam.el, box, h('button', { class: 'primary square', 'aria-label': 'Send message' }, icon('send')));
 }
 function rate(act) {
