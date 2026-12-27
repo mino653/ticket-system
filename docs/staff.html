@@ -20,18 +20,20 @@
             <span class="font-body text-label-sm text-light-on-surface-variant">Concierge &amp; Maintenance Operations</span>
           </div>
         </div>
-        <div id="header-actions" class="hidden flex-wrap items-center gap-md">
-          <button type="button" id="bell-btn" popovertarget="alerts-menu" class="relative inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-low border border-light-outline-variant hover:bg-light-surface-container-high transition-colors duration-state-change ease-state-change cursor-pointer" aria-label="Alerts">
+        <div id="header-actions" class="hidden flex-wrap items-center gap-sm">
+          <a id="new-link" href="manage?page=rooms&amp;new=1" class="inline-flex items-center justify-center gap-xs h-10 px-md rounded-md bg-light-primary text-light-on-primary hover:bg-light-tertiary font-body text-label-lg transition-colors duration-state-change ease-state-change cursor-pointer"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span><span>New Ticket</span></a>
+          <a id="rooms-link" href="manage?page=rooms" class="inline-flex items-center justify-center gap-xs h-10 px-md rounded-md bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low font-body text-label-lg transition-colors duration-state-change ease-state-change cursor-pointer"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">meeting_room</span><span>Check-in</span></a>
+          <a id="guest-link" href="guest" target="_blank" rel="noopener" class="inline-flex items-center justify-center gap-xs h-10 px-md rounded-md bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low font-body text-label-lg transition-colors duration-state-change ease-state-change cursor-pointer"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">open_in_new</span><span>Guest Form</span></a>
+          <span class="hidden sm:block w-px h-6 bg-light-outline-variant mx-xs" aria-hidden="true"></span>
+          <button type="button" id="bell-btn" popovertarget="alerts-menu" class="relative inline-flex items-center justify-center w-10 h-10 rounded-md bg-light-surface-container-lowest border border-light-outline-variant hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change cursor-pointer" aria-label="Alerts">
             <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
             <span id="bell-count" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-xs rounded-full bg-light-error text-light-on-error font-body text-label-sm items-center justify-center"></span>
           </button>
-          <button type="button" id="account-btn" popovertarget="account-menu" class="inline-flex items-center gap-sm px-md py-xs rounded-full bg-light-surface-container-low border border-light-outline-variant hover:bg-light-surface-container-high transition-colors duration-state-change ease-state-change cursor-pointer">
+          <button type="button" id="account-btn" popovertarget="account-menu" class="inline-flex items-center justify-center gap-xs h-10 px-md rounded-md bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low font-body text-label-lg transition-colors duration-state-change ease-state-change cursor-pointer">
             <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
-            <span id="who" class="font-body text-label-md text-light-on-surface"></span>
+            <span id="who"></span>
             <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant" aria-hidden="true">expand_more</span>
           </button>
-          <a id="rooms-link" href="manage?page=rooms" class="inline-flex items-center justify-center gap-xs px-lg py-sm rounded-md bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low font-body text-label-lg transition-colors duration-state-change ease-state-change cursor-pointer"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">meeting_room</span><span>Check-in</span></a>
-          <a id="guest-link" href="guest" target="_blank" rel="noopener" class="inline-flex items-center justify-center gap-xs px-lg py-sm rounded-md bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low font-body text-label-lg transition-colors duration-state-change ease-state-change cursor-pointer"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">open_in_new</span><span>Guest Form</span></a>
         </div>
       </div>
     </header>
@@ -49,51 +51,52 @@
       </form>
     </section>
 
-    <main id="board" class="hidden flex-1 w-full max-w-[1440px] mx-auto px-lg lg:px-2xl py-xl flex-col gap-xl">
-      <section class="flex flex-col lg:flex-row lg:items-end justify-between gap-lg">
+    <main id="board" class="hidden flex-1 w-full max-w-[1440px] mx-auto px-lg lg:px-2xl py-lg flex-col gap-lg">
+      <section class="flex flex-col xl:flex-row xl:items-end justify-between gap-md">
         <div class="flex flex-col gap-xs">
           <h1 id="board-title" class="font-headline text-headline-lg-mobile lg:text-headline-lg text-light-on-surface">Guest Ticket Board</h1>
           <p class="font-body text-body-md text-light-on-surface-variant">Triage incoming apartment issues, coordinate staff, and keep guests updated.</p>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-sm">
-          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md px-lg py-md flex flex-col gap-xs">
-            <span class="font-body text-label-sm text-light-on-surface-variant">Active Tickets</span>
+          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md px-lg py-sm flex flex-col gap-xs">
+            <span class="whitespace-nowrap font-body text-label-sm text-light-on-surface-variant">Active Tickets</span>
             <span id="kpi-active" class="font-body text-title-lg text-light-on-surface tabular-nums">–</span>
           </div>
-          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md px-lg py-md flex flex-col gap-xs">
-            <span class="font-body text-label-sm text-light-on-surface-variant">Urgent / Emergency</span>
+          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md px-lg py-sm flex flex-col gap-xs">
+            <span class="whitespace-nowrap font-body text-label-sm text-light-on-surface-variant">Urgent / Emergency</span>
             <span id="kpi-urgent" class="font-body text-title-lg text-light-error tabular-nums">–</span>
           </div>
-          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md px-lg py-md flex flex-col gap-xs">
-            <span class="font-body text-label-sm text-light-on-surface-variant">Avg Response</span>
+          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md px-lg py-sm flex flex-col gap-xs">
+            <span class="whitespace-nowrap font-body text-label-sm text-light-on-surface-variant">Avg Response</span>
             <span id="kpi-response" class="font-body text-title-lg text-light-on-surface tabular-nums">–</span>
           </div>
-          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md px-lg py-md flex flex-col gap-xs">
-            <span class="font-body text-label-sm text-light-on-surface-variant">Resolved Today</span>
+          <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md px-lg py-sm flex flex-col gap-xs">
+            <span class="whitespace-nowrap font-body text-label-sm text-light-on-surface-variant">Resolved Today</span>
             <span id="kpi-resolved" class="font-body text-title-lg text-success tabular-nums">–</span>
           </div>
         </div>
       </section>
 
-      <section class="flex flex-col lg:flex-row lg:items-center justify-between gap-md bg-light-surface-container-low border border-light-outline-variant rounded-lg p-md">
-        <div class="relative flex items-center w-full lg:max-w-xs">
+      <section class="flex flex-wrap items-center gap-md bg-light-surface-container-low border border-light-outline-variant rounded-lg p-sm">
+        <div class="inline-flex rounded-md bg-light-surface-container-highest p-xs gap-xs" role="group" aria-label="Which tickets">
+          <button type="button" data-kind="guest" aria-pressed="true" class="kind px-md py-xs rounded-sm font-body text-label-md cursor-pointer bg-light-surface-container-lowest text-light-on-surface shadow-sm">Guest</button>
+          <button type="button" data-kind="internal" aria-pressed="false" class="kind px-md py-xs rounded-sm font-body text-label-md cursor-pointer text-light-on-surface-variant">Internal</button>
+        </div>
+        <div class="relative flex items-center flex-1 min-w-[220px] xl:flex-none xl:w-80">
           <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant absolute left-md pointer-events-none" aria-hidden="true">search</span>
           <input id="board-search" type="search" aria-label="Search tickets" placeholder="Search Apt 4B, VR-1047, or issue..." class="w-full pl-3xl pr-lg py-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface placeholder:text-light-on-surface-variant font-body text-body-md focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
         </div>
-        <div class="flex flex-wrap items-center gap-xs" id="filter-chips">
+        <div class="flex flex-wrap items-center gap-xs w-full xl:w-auto xl:ml-auto" id="filter-chips">
           <button type="button" data-filter="all" aria-pressed="true" class="filter-chip px-md py-xs rounded-full bg-light-primary text-light-on-primary border border-light-primary font-body text-label-md transition-colors duration-state-change ease-state-change cursor-pointer">All</button>
           <button type="button" data-filter="Air conditioning" aria-pressed="false" class="filter-chip px-md py-xs rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container font-body text-label-md transition-colors duration-state-change ease-state-change cursor-pointer">AC &amp; Heating</button>
           <button type="button" data-filter="Key card &amp; room" aria-pressed="false" class="filter-chip px-md py-xs rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container font-body text-label-md transition-colors duration-state-change ease-state-change cursor-pointer">Locks &amp; Access</button>
           <button type="button" data-filter="Plumbing" aria-pressed="false" class="filter-chip px-md py-xs rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container font-body text-label-md transition-colors duration-state-change ease-state-change cursor-pointer">Plumbing</button>
           <button type="button" data-filter="Appliances" aria-pressed="false" class="filter-chip px-md py-xs rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container font-body text-label-md transition-colors duration-state-change ease-state-change cursor-pointer">Appliances</button>
           <button type="button" data-filter="urgent" aria-pressed="false" class="filter-chip px-md py-xs rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-error hover:bg-light-error-container font-body text-label-md transition-colors duration-state-change ease-state-change cursor-pointer">Urgent Only</button>
-          <span class="w-px self-stretch bg-light-outline-variant mx-xs" aria-hidden="true"></span>
-          <button type="button" id="internal-toggle" aria-pressed="false" class="px-md py-xs rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container font-body text-label-md transition-colors duration-state-change ease-state-change cursor-pointer">Internal</button>
-          <a id="new-link" href="manage?page=rooms&amp;new=1" class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-light-primary text-light-on-primary hover:bg-light-tertiary font-body text-label-md transition-colors duration-state-change ease-state-change cursor-pointer"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">add</span>New Ticket</a>
         </div>
       </section>
 
-      <section class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-lg items-start" id="kanban-board">
+      <section class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-md items-stretch" id="kanban-board">
         <div class="column bg-light-surface-container-low border border-light-outline-variant rounded-lg p-md flex flex-col gap-md" data-column="new">
           <div class="flex items-center justify-between px-xs">
             <div class="flex items-center gap-sm">
@@ -139,8 +142,8 @@
   </div>
 
   <dialog id="ticket-drawer" aria-labelledby="drawer-title" class="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full max-w-md p-0 bg-light-surface-container-lowest text-light-on-surface border-0 border-l border-light-outline-variant backdrop:bg-light-on-surface/30">
-    <div class="h-full overflow-y-auto p-xl flex flex-col gap-xl">
-      <div class="flex items-start justify-between gap-md border-b border-light-outline-variant pb-lg">
+    <div class="h-full overflow-y-auto px-xl pb-xl flex flex-col gap-lg">
+      <div class="sticky top-0 z-10 -mx-xl px-xl pt-xl pb-md bg-light-surface-container-lowest border-b border-light-outline-variant flex items-start justify-between gap-md">
         <div class="flex flex-col gap-xs min-w-0">
           <span id="drawer-id" class="font-mono text-mono-md text-light-primary tabular-nums"></span>
           <h2 id="drawer-title" class="font-headline text-headline-md text-light-on-surface break-words"></h2>
@@ -210,7 +213,7 @@
       </div>
 
       <div class="flex flex-col gap-sm">
-        <span class="font-body text-label-md text-light-on-surface">Staff notes &amp; updates</span>
+        <span class="font-body text-label-md text-light-on-surface">Messages &amp; notes</span>
         <div id="drawer-notes" class="flex flex-col gap-xs"></div>
         <form id="drawer-note-form" class="flex flex-col gap-sm">
           <div id="note-audience" class="inline-flex self-start rounded-md bg-light-surface-container-highest p-xs gap-xs" role="group" aria-label="Who sees this">
@@ -223,6 +226,11 @@
           </div>
         </form>
       </div>
+
+      <details id="drawer-history-box" class="rounded-md border border-light-outline-variant">
+        <summary id="drawer-history-title" class="px-md py-sm font-body text-label-md text-light-on-surface cursor-pointer">History</summary>
+        <div id="drawer-history" class="px-md pb-sm flex flex-col gap-xs"></div>
+      </details>
 
       <div id="drawer-links" class="flex flex-wrap gap-x-lg gap-y-sm border-t border-light-outline-variant pt-lg"></div>
     </div>

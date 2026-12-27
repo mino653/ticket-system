@@ -36,17 +36,17 @@ function card(t) {
   const el = h('div', { role: 'button', tabindex: '0', draggable: 'true', 'data-id': t.id, class: `card bg-light-surface-container-lowest border ${reply ? 'waiting-reply border-light-primary ring-1 ring-light-primary' : 'border-light-outline-variant'} rounded-md p-lg hover:border-light-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change flex flex-col gap-sm cursor-pointer`,
     onclick: attempt(() => openTicket(t.id)), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); attempt(() => openTicket(t.id))(); } },
     ondragstart: (e) => { dragged = t; e.dataTransfer.setData('text/plain', t.code); }, ondragend: () => { dragged = null; } },
-  h('div', { class: 'flex items-center justify-between gap-sm' }, h('span', { class: 'font-mono text-mono-sm text-light-on-surface-variant tabular-nums' }, `${t.code} · ${t.location}`), badge(priority(t))),
+  h('div', { class: 'flex items-center justify-between gap-sm' }, h('span', { class: 'font-mono text-mono-sm text-light-on-surface-variant tabular-nums truncate' }, `${t.code} · ${t.location}`),
+    h('span', { class: 'flex items-center gap-xs shrink-0' }, t.vip ? badge(['VIP', 'bg-warning-container text-on-warning-container']) : '', badge(priority(t)))),
   h('h3', { class: 'font-body text-title-md text-light-on-surface break-words' }, t.title),
   text ? h('p', { class: 'font-body text-body-md text-light-on-surface-variant line-clamp-2 break-words' }, text) : '',
-  reply ? h('p', { class: 'said flex items-start gap-xs rounded-sm bg-success-container text-on-success-container px-sm py-xs font-body text-body-md' }, sym('chat_bubble', 'text-[16px] mt-0.5 shrink-0'), h('span', { class: 'line-clamp-2 break-words' }, said(t))) : '',
+  reply ? h('p', { class: 'said flex items-start gap-xs rounded-sm bg-success-container text-on-success-container px-sm py-xs font-body text-body-md' }, sym('chat_bubble', 'text-[16px] mt-0.5 shrink-0'), h('span', { class: 'line-clamp-1 break-all' }, said(t))) : '',
   h('div', { class: 'flex flex-wrap gap-xs empty:hidden' },
     t.status === 'on_hold' && t.hold_reason ? badge([t.hold_reason, 'bg-warning-container text-on-warning-container']) : '',
-    t.status === 'resolved' ? badge(['Waiting for guest to confirm', 'bg-light-surface-container text-light-on-surface-variant']) : '',
-    t.vip && LIVE.includes(t.status) ? badge(['VIP', 'bg-warning-container text-on-warning-container']) : '',
     t.escalated && LIVE.includes(t.status) ? badge(['Escalated', 'bg-light-error-container text-light-on-error-container']) : ''),
-  h('div', { class: 'pt-sm border-t border-light-outline-variant flex items-center justify-between gap-sm' },
+  h('div', { class: 'mt-auto pt-sm border-t border-light-outline-variant flex items-center justify-between gap-sm' },
     h('span', { class: 'font-body text-label-sm text-light-on-surface-variant truncate' }, t.assignee ?? 'Unassigned'),
+    t.status === 'resolved' ? h('span', { class: 'font-body text-label-sm text-light-on-surface-variant shrink-0' }, 'Guest to confirm') :
     t.breached && LIVE.includes(t.status) ? h('span', { class: 'font-mono text-mono-sm text-light-error tabular-nums shrink-0' }, `Late · ${ago(t.created_at)}`) : h('span', { class: 'font-mono text-mono-sm text-light-on-surface-variant tabular-nums shrink-0' }, ago(t.created_at))));
   return el;
 }
@@ -112,7 +112,7 @@ function photo(id) {
 async function openTicket(id) {
   openId = id; sig = '';
   if ($('#toast').matches(':popover-open')) $('#toast').hidePopover();
-  if (shownId !== id) { shownId = id; $('#drawer-note-input').value = ''; audience(true); }
+  if (shownId !== id) { shownId = id; $('#drawer-note-input').value = ''; $('#drawer-history-box').open = false; audience(true); }
   cancelMove();
   if (!await fill()) return;
   if (!$('#ticket-drawer').open) { $('#ticket-drawer').showModal(); $('#ticket-drawer > div').scrollTop = 0; }
@@ -151,20 +151,23 @@ async function fill() {
   options($('#drawer-type'), types.some(([v]) => v === t.category_id) ? types : [...types, [t.category_id, t.category]], t.category_id);
   $('#drawer-assignee').disabled = !can('assign'); $('#drawer-priority').disabled = !can('priority'); $('#drawer-type').disabled = !can('reroute');
 
-  const thread = $('#drawer-notes');
-  const updates = t.events.slice(1).map((e) => {
-    if (e.type !== 'comment') return h('p', { class: `moment px-sm font-body text-label-sm ${e.type === 'alert' ? 'text-light-error' : 'text-light-on-surface-variant'}` }, `${e.actor_kind === 'system' ? e.text : `${e.actor}: ${e.text}`} · ${when(e.at)}`);
+  const thread = $('#drawer-notes'), later = t.events.slice(1);
+  const updates = later.filter((e) => e.type === 'comment').map((e) => {
     const fromGuest = e.actor_kind === 'guest', tag = fromGuest ? 'Guest' : !guest ? '' : e.guest_visible ? 'Sent to guest' : 'Team only';
     return h('div', { class: `note p-sm rounded-md border font-body text-body-md flex flex-col gap-xs ${fromGuest ? 'bg-success-container border-success-container text-on-success-container' : 'bg-light-surface-container-low border-light-outline-variant text-light-on-surface'}` },
       e.text ? h('p', { class: 'whitespace-pre-wrap break-words' }, e.text) : '', e.photo ? photo(e.photo) : '',
       h('span', { class: 'font-body text-label-sm opacity-70' }, [e.actor, when(e.at), tag].filter(Boolean).join(' · ')));
   });
+  const history = later.filter((e) => e.type !== 'comment').map((e) => h('p', { class: `font-body text-label-sm ${e.type === 'alert' ? 'text-light-error' : 'text-light-on-surface-variant'}` }, `${e.actor_kind === 'system' ? e.text : `${e.actor}: ${e.text}`} · ${when(e.at)}`));
   const count = thread.querySelectorAll('.note').length;
-  put(thread, updates.length ? updates : h('p', { class: 'font-body text-body-md text-light-on-surface-variant' }, 'No staff updates yet.'));
+  put(thread, updates.length ? updates : h('p', { class: 'font-body text-body-md text-light-on-surface-variant' }, 'No messages or notes yet.'));
   // Scroll to a message that has just arrived, but not after a change of status.
   const notes = thread.querySelectorAll('.note');
   if (notes.length > count && shownThread === t.id && $('#ticket-drawer').open) notes[notes.length - 1].scrollIntoView({ block: 'nearest' });
   shownThread = t.id;
+  show('#drawer-history-box', history.length > 0, 'block');
+  say('#drawer-history-title', `History (${history.length})`);
+  put($('#drawer-history'), history);
   show('#drawer-note-form', can('comment'));
   show('#note-audience', guest, 'inline-flex'); noteLabels();
 
@@ -200,13 +203,14 @@ async function moveTo(to) {
   if (actions.some((a) => ['hold', 'resolve', 'reopen'].includes(a))) return askMove({ actions });
   cancelMove(); await run(actions);
 }
+function press(button, on) {
+  button.setAttribute('aria-pressed', on);
+  for (const c of ['bg-light-surface-container-lowest', 'text-light-on-surface', 'shadow-sm']) button.classList.toggle(c, on);
+  button.classList.toggle('text-light-on-surface-variant', !on);
+}
 function audience(value) {
   toGuest = value;
-  for (const b of $$('.audience')) {
-    const on = (b.dataset.guest === 'true') === value; b.setAttribute('aria-pressed', on);
-    for (const c of ['bg-light-surface-container-lowest', 'text-light-on-surface', 'shadow-sm']) b.classList.toggle(c, on);
-    b.classList.toggle('text-light-on-surface-variant', !on);
-  }
+  for (const b of $$('.audience')) press(b, (b.dataset.guest === 'true') === value);
   noteLabels();
 }
 function noteLabels() {
@@ -267,7 +271,11 @@ function chip(el, on) {
   el.classList.toggle(el.dataset.filter === 'urgent' ? 'text-light-error' : 'text-light-on-surface', !on);
 }
 for (const c of $$('.filter-chip')) c.onclick = () => { view.filter = c.dataset.filter; for (const other of $$('.filter-chip')) chip(other, other === c); draw(); };
-$('#internal-toggle').onclick = (e) => { view.internal = !view.internal; chip(e.currentTarget, view.internal); say('#board-title', view.internal ? 'Internal Ticket Board' : 'Guest Ticket Board'); draw(); };
+for (const b of $$('.kind')) b.onclick = () => {
+  view.internal = b.dataset.kind === 'internal';
+  for (const other of $$('.kind')) press(other, other === b);
+  say('#board-title', view.internal ? 'Internal Ticket Board' : 'Guest Ticket Board'); draw();
+};
 for (const column of $$('.column')) {
   column.ondragover = (e) => { if (dragged && PATH[column.dataset.column][dragged.status]) e.preventDefault(); };
   column.ondrop = attempt(async (e) => {
