@@ -47,6 +47,15 @@
   .step { @apply h-11 px-xs rounded-md border border-light-outline-variant font-body text-label-md leading-tight cursor-pointer hover:bg-light-surface-container-low disabled:opacity-40 disabled:cursor-default disabled:hover:bg-transparent; }
   .step[aria-current=true] { @apply bg-light-primary border-light-primary text-light-on-primary hover:bg-light-primary; }
   .nav-item { @apply flex-1 flex flex-col items-center justify-center gap-xs h-16 font-body text-label-sm text-light-on-surface-variant; }
+  .ptab { @apply h-11 border-b-2 border-transparent font-body text-label-lg text-light-on-surface-variant cursor-pointer; }
+  .ptab[aria-selected=true] { @apply border-light-primary text-light-primary; }
+  .msg { @apply max-w-[85%] shrink-0 flex flex-col gap-xs rounded-lg px-md py-sm font-body text-body-md break-words; }
+  .msg-them { @apply self-start rounded-bl-sm bg-light-surface-container text-light-on-surface; }
+  .msg-us { @apply self-end rounded-br-sm bg-light-primary text-light-on-primary; }
+  .msg-team { @apply self-end rounded-br-sm bg-warning-container text-on-warning-container; }
+  .meta { @apply font-body text-label-sm opacity-70; }
+  .thin-scroll { scrollbar-width: thin; scrollbar-color: theme(colors.light.outline-variant) transparent; }
+  #drawer-note-form[data-team=true] #drawer-note-input { @apply bg-warning-container placeholder:text-on-warning-container; }
   .popup { @apply fixed inset-auto top-16 right-4 m-0 p-sm rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface shadow-lg; }
 }
 .no-scrollbar { scrollbar-width: none; }

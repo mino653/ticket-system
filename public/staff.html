@@ -126,70 +126,70 @@
     </nav>
   </div>
 
-  <!-- One ticket: fixed heading, scrolling details, message box always in reach -->
-  <dialog id="ticket-drawer" aria-labelledby="drawer-title" class="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full max-w-md p-0 bg-light-surface-container-lowest text-light-on-surface border-0 md:border-l border-light-outline-variant backdrop:bg-light-on-surface/30">
+  <!-- One ticket: who and what on top, status always in view, then Chat or Details -->
+  <dialog id="ticket-drawer" aria-labelledby="drawer-title" class="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full max-w-md max-sm:max-w-full p-0 bg-light-surface-container-lowest text-light-on-surface border-0 sm:border-l border-light-outline-variant backdrop:bg-light-on-surface/30">
     <div class="h-full flex flex-col">
-      <div class="shrink-0 flex items-start justify-between gap-md px-lg md:px-xl py-md border-b border-light-outline-variant">
+      <div class="shrink-0 flex items-start justify-between gap-md px-lg pt-md pb-sm">
         <div class="flex flex-col gap-xs min-w-0">
-          <span id="drawer-id" class="font-mono text-mono-sm text-light-primary tabular-nums"></span>
-          <h2 id="drawer-title" class="font-headline text-headline-md break-words line-clamp-2"></h2>
-          <span id="drawer-state" class="font-body text-label-md text-light-on-surface-variant"></span>
+          <p class="font-mono text-mono-sm text-light-on-surface-variant"><span id="drawer-id"></span> · <span id="drawer-unit"></span></p>
+          <h2 id="drawer-title" class="font-headline text-title-lg break-words line-clamp-2"></h2>
+          <p class="font-body text-label-md text-light-on-surface-variant"><span id="drawer-guest"></span> · <span id="drawer-state"></span></p>
+          <p id="entry-line" class="self-start rounded-full bg-light-surface-container px-sm py-xs font-body text-label-sm">Entry: <span id="drawer-entry"></span></p>
         </div>
         <button id="close-drawer-btn" type="button" aria-label="Close ticket" class="btn icon-btn shrink-0"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span></button>
       </div>
 
-      <div id="drawer-body" tabindex="-1" autofocus class="focus:outline-none flex-1 min-h-0 overflow-y-auto overscroll-contain px-lg md:px-xl py-lg flex flex-col gap-lg">
-        <div class="flex flex-col gap-sm">
-          <div id="drawer-status-btns" class="grid grid-cols-4 gap-xs" role="group" aria-label="Status">
-            <button type="button" class="step" data-status="new">New</button>
-            <button type="button" class="step" data-status="progress">In Progress</button>
-            <button type="button" class="step" data-status="waiting">Waiting</button>
-            <button type="button" class="step" data-status="resolved">Resolved</button>
-          </div>
-          <form id="move-form" class="hidden flex-col gap-sm rounded-md border border-light-primary bg-light-surface-container-low p-md">
-            <label id="move-reason-row" class="label">Why is it waiting?<select id="move-reason" class="field"></select></label>
-            <label class="label"><span id="move-note-label"></span><textarea id="move-note" rows="2" maxlength="2000" class="field h-auto py-sm resize-none"></textarea></label>
-            <div class="flex justify-end gap-sm">
-              <button type="button" id="move-cancel" class="btn">Go back</button>
-              <button type="submit" id="move-confirm" class="btn btn-primary">Confirm</button>
-            </div>
-          </form>
+      <div class="shrink-0 flex flex-col gap-sm px-lg pb-md">
+        <div id="drawer-status-btns" class="grid grid-cols-4 gap-xs" role="group" aria-label="Status">
+          <button type="button" class="step" data-status="new">New</button>
+          <button type="button" class="step" data-status="progress">In Progress</button>
+          <button type="button" class="step" data-status="waiting">Waiting</button>
+          <button type="button" class="step" data-status="resolved">Resolved</button>
         </div>
-
-        <label class="label">Assigned staff<select id="drawer-assignee" class="field"></select></label>
-
-        <div class="rounded-md border border-light-outline-variant bg-light-surface-container-low p-md flex flex-col gap-md">
-          <div class="flex flex-col gap-sm">
-            <p id="drawer-desc" class="font-body text-body-md whitespace-pre-wrap break-words"></p>
-            <div id="drawer-photo" class="empty:hidden"></div>
-          </div>
-          <dl class="grid grid-cols-2 gap-sm pt-md border-t border-light-outline-variant">
-            <div><dt id="drawer-unit-label" class="term">Apartment</dt><dd id="drawer-unit" class="font-mono text-mono-md"></dd></div>
-            <div><dt id="drawer-guest-label" class="term">Guest</dt><dd id="drawer-guest" class="font-body text-label-lg"></dd></div>
-            <div><dt class="term">Category</dt><dd id="drawer-category" class="font-body text-body-md"></dd></div>
-            <div><dt class="term">Entry permission</dt><dd id="drawer-entry" class="font-body text-body-md"></dd></div>
-          </dl>
-        </div>
-
-        <div class="flex flex-col gap-sm">
-          <h3 class="font-body text-label-md">Messages &amp; notes</h3>
-          <div id="drawer-notes" class="flex flex-col gap-xs"></div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-sm">
-          <label class="label">Priority<select id="drawer-priority" class="field"></select></label>
-          <label class="label">Request type<select id="drawer-type" class="field"></select></label>
-        </div>
-
-        <details id="drawer-history-box" class="rounded-md border border-light-outline-variant">
-          <summary id="drawer-history-title" class="px-md py-sm font-body text-label-md cursor-pointer">History</summary>
-          <div id="drawer-history" class="px-md pb-sm flex flex-col gap-xs"></div>
-        </details>
-
-        <div id="drawer-links" class="flex flex-wrap gap-x-lg gap-y-sm empty:hidden"></div>
+        <label class="flex items-center gap-md"><span class="term shrink-0">Assigned to</span><select id="drawer-assignee" class="field flex-1 min-w-0"></select></label>
       </div>
 
-      <form id="drawer-note-form" class="shrink-0 flex-col gap-sm px-lg md:px-xl pt-sm pb-[max(12px,env(safe-area-inset-bottom))] border-t border-light-outline-variant bg-light-surface-container-lowest">
+      <div class="shrink-0 grid grid-cols-2 border-y border-light-outline-variant" role="tablist">
+        <button type="button" role="tab" class="ptab" data-pane="chat" aria-selected="true">Chat</button>
+        <button type="button" role="tab" class="ptab" data-pane="details" aria-selected="false">Details</button>
+      </div>
+
+      <div id="drawer-body" tabindex="-1" autofocus class="focus:outline-none thin-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain p-lg flex flex-col gap-md">
+        <form id="move-form" class="hidden shrink-0 flex-col gap-sm rounded-md border border-light-primary bg-light-surface-container-low p-md">
+          <label id="move-reason-row" class="label">Why is it waiting?<select id="move-reason" class="field"></select></label>
+          <label class="label"><span id="move-note-label"></span><textarea id="move-note" rows="2" maxlength="2000" class="field h-auto py-sm resize-none"></textarea></label>
+          <div class="flex justify-end gap-sm">
+            <button type="button" id="move-cancel" class="btn">Go back</button>
+            <button type="submit" id="move-confirm" class="btn btn-primary">Confirm</button>
+          </div>
+        </form>
+
+        <div id="pane-chat" class="flex flex-col gap-sm">
+          <div class="msg msg-them">
+            <p id="drawer-desc" class="whitespace-pre-wrap"></p>
+            <div id="drawer-photo" class="empty:hidden"></div>
+            <span id="drawer-desc-by" class="meta"></span>
+          </div>
+          <div id="drawer-notes" class="flex flex-col gap-sm"></div>
+        </div>
+
+        <div id="pane-details" class="hidden flex-col gap-lg">
+          <dl class="flex flex-col gap-xs">
+            <dt class="term">Category</dt><dd id="drawer-category" class="font-body text-body-md"></dd>
+          </dl>
+          <div class="grid grid-cols-2 gap-sm">
+            <label class="label">Priority<select id="drawer-priority" class="field"></select></label>
+            <label class="label">Request type<select id="drawer-type" class="field"></select></label>
+          </div>
+          <div id="drawer-history-box" class="flex-col gap-xs">
+            <h3 class="term">History</h3>
+            <div id="drawer-history" class="flex flex-col gap-xs border-l-2 border-light-outline-variant pl-md"></div>
+          </div>
+          <div id="drawer-links" class="flex flex-wrap gap-sm empty:hidden"></div>
+        </div>
+      </div>
+
+      <form id="drawer-note-form" class="shrink-0 flex-col gap-sm px-lg pt-sm pb-[max(12px,env(safe-area-inset-bottom))] border-t border-light-outline-variant">
         <div id="note-audience" class="seg self-start" role="group" aria-label="Who sees this">
           <button type="button" class="audience" data-guest="true" aria-pressed="true">Send to guest</button>
           <button type="button" class="audience" data-guest="false" aria-pressed="false">Team note only</button>

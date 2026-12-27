@@ -3,7 +3,7 @@
 import { h, put, api, net, toast, attempt, sendOnEnter, dur, when, now, cap, $, $$ } from './ui.js';
 
 let me = null, demo = null, meta = null, hotel, timer, tickets = [], done = [], responses = [], unread = null, drawn = '', known = null;
-let tabPicked = false, openId = null, openT = null, shownId = null, shownThread = null, pending = null, sig = '', toGuest = true, dragged = null, loadSeq = 0;
+let tabPicked = false, openId = null, openT = null, shownId = null, shownThread = null, pending = null, sig = '', toGuest = true, onPane = 'chat', dragged = null, loadSeq = 0;
 const view = { filter: 'all', q: '', internal: false };
 const LIVE = ['open', 'acknowledged', 'in_progress', 'on_hold'];
 const COLUMN = { open: 'new', acknowledged: 'progress', in_progress: 'progress', on_hold: 'waiting', resolved: 'resolved', closed: 'resolved' };
@@ -46,8 +46,7 @@ async function quick(t, action) {
   toast(`${t.location} is now In Progress.`, phone() ? ['Show', () => showColumn('progress')] : null);
 }
 async function replyTo(id) {
-  await openTicket(id); audience(true);
-  $('#drawer-notes').lastElementChild?.scrollIntoView({ block: 'nearest' }); $('#drawer-note-input').focus();
+  await openTicket(id); audience(true); $('#drawer-note-input').focus();
 }
 function card(t) {
   const text = t.details || (t.title === t.category ? '' : t.category), reply = waitingReply(t), next = nextStep(t);
@@ -140,11 +139,21 @@ function photo(id) {
 async function openTicket(id) {
   openId = id; sig = '';
   if ($('#toast').matches(':popover-open')) $('#toast').hidePopover();
-  if (shownId !== id) { shownId = id; $('#drawer-note-input').value = ''; $('#drawer-history-box').open = false; audience(true); }
-  cancelMove();
+  if (shownId !== id) { shownId = id; $('#drawer-note-input').value = ''; audience(true); }
+  cancelMove(); pane('chat');
   if (!await fill()) return;
-  if (!$('#ticket-drawer').open) { $('#ticket-drawer').showModal(); $('#drawer-body').scrollTop = 0; }
+  if (!$('#ticket-drawer').open) $('#ticket-drawer').showModal();
+  toLatest();
 }
+const toLatest = () => { const body = $('#drawer-body'); body.scrollTop = body.scrollHeight; };
+function pane(name) {
+  onPane = name;
+  show('#pane-chat', name === 'chat'); show('#pane-details', name === 'details');
+  for (const tab of $$('.ptab')) tab.setAttribute('aria-selected', tab.dataset.pane === name);
+  composer();
+}
+// The message box is there on the chat, unless a status change is being written.
+function composer() { show('#drawer-note-form', onPane === 'chat' && !pending && !!openT?.actions.includes('comment')); }
 function options(select, list, value) {
   const sigOf = JSON.stringify([list, value]);
   if (select.dataset.sig === sigOf) return; select.dataset.sig = sigOf;
@@ -160,10 +169,12 @@ async function fill() {
   say('#drawer-id', t.code); say('#drawer-title', t.title);
   const state = t.status === 'cancelled' ? 'Cancelled' : t.status === 'closed' ? 'Closed' : t.status === 'resolved' ? 'Done, waiting for confirmation' : t.status === 'on_hold' ? `Waiting: ${t.hold_reason}` : t.breached ? `Late by ${dur(t.used_ms - t.resolve_ms)}` : `${dur(t.resolve_ms - t.used_ms)} left to finish`;
   say('#drawer-state', state); $('#drawer-state').classList.toggle('text-light-error', LIVE.includes(t.status) && t.breached);
-  say('#drawer-unit-label', guest ? 'Apartment' : 'Location'); say('#drawer-unit', t.location);
-  say('#drawer-guest-label', guest ? 'Guest' : 'Raised by'); say('#drawer-guest', guest ? `${t.guest_name}${t.vip ? ' (VIP)' : ''}` : t.requester ?? '—');
-  say('#drawer-category', t.category); say('#drawer-entry', !guest ? '—' : t.entry_ok == null ? 'Not stated' : t.entry_ok ? 'Permission granted' : 'Knock / call first');
+  say('#drawer-unit', t.location);
+  say('#drawer-guest', guest ? `${t.guest_name}${t.vip ? ' (VIP)' : ''}` : `Raised by ${t.requester ?? 'staff'}`);
+  say('#drawer-category', t.category); say('#drawer-entry', t.entry_ok == null ? 'Not stated' : t.entry_ok ? 'Permission granted' : 'Knock / call first');
+  $('#entry-line').classList.toggle('hidden', !guest);
   say('#drawer-desc', t.details || t.title);
+  say('#drawer-desc-by', `${first?.actor ?? t.requester ?? t.guest_name} · ${when(t.created_at)}`);
   put($('#drawer-photo'), first?.photo ? photo(first.photo) : '');
 
   for (const b of $$('.step')) {
@@ -178,26 +189,26 @@ async function fill() {
   $('#drawer-assignee').disabled = !can('assign'); $('#drawer-priority').disabled = !can('priority'); $('#drawer-type').disabled = !can('reroute');
 
   const thread = $('#drawer-notes'), later = t.events.slice(1);
+  // The guest on the left, the hotel on the right. Notes the guest can't see are amber.
   const updates = later.filter((e) => e.type === 'comment').map((e) => {
-    const fromGuest = e.actor_kind === 'guest', tag = fromGuest ? 'Guest' : !guest ? '' : e.guest_visible ? 'Sent to guest' : 'Team only';
-    return h('div', { class: `note p-sm rounded-md border font-body text-body-md flex flex-col gap-xs ${fromGuest ? 'bg-success-container border-success-container text-on-success-container' : 'bg-light-surface-container-low border-light-outline-variant text-light-on-surface'}` },
-      e.text ? h('p', { class: 'whitespace-pre-wrap break-words' }, e.text) : '', e.photo ? photo(e.photo) : '',
-      h('span', { class: 'font-body text-label-sm opacity-70' }, [e.actor, when(e.at), tag].filter(Boolean).join(' · ')));
+    const fromGuest = e.actor_kind === 'guest', team = !fromGuest && guest && !e.guest_visible;
+    const tag = !guest || fromGuest ? '' : team ? 'Team only' : 'Sent to guest';
+    return h('div', { class: `note msg ${fromGuest ? 'msg-them' : team ? 'msg-team' : 'msg-us'}` },
+      e.text ? h('p', { class: 'whitespace-pre-wrap' }, e.text) : '', e.photo ? photo(e.photo) : '',
+      h('span', { class: 'meta' }, [e.actor, when(e.at), tag].filter(Boolean).join(' · ')));
   });
   const history = later.filter((e) => e.type !== 'comment').map((e) => h('p', { class: `font-body text-label-sm ${e.type === 'alert' ? 'text-light-error' : 'text-light-on-surface-variant'}` }, `${e.actor_kind === 'system' ? e.text : `${e.actor}: ${e.text}`} · ${when(e.at)}`));
   const count = thread.querySelectorAll('.note').length;
-  put(thread, updates.length ? updates : h('p', { class: 'font-body text-body-md text-light-on-surface-variant' }, 'No messages or notes yet.'));
-  // Scroll to a message that has just arrived, but not after a change of status.
-  const notes = thread.querySelectorAll('.note');
-  if (notes.length > count && shownThread === t.id && $('#ticket-drawer').open) notes[notes.length - 1].scrollIntoView({ block: 'nearest' });
+  put(thread, updates);
+  // Follow a message that has just arrived, but don't move for a change of status.
+  if (updates.length > count && shownThread === t.id && onPane === 'chat' && $('#ticket-drawer').open) toLatest();
   shownThread = t.id;
-  show('#drawer-history-box', history.length > 0, 'block');
-  say('#drawer-history-title', `History (${history.length})`);
+  show('#drawer-history-box', history.length > 0);
   put($('#drawer-history'), history);
-  show('#drawer-note-form', can('comment'));
+  composer();
   show('#note-audience', guest, 'inline-flex'); noteLabels();
 
-  const link = (label, run, tone = 'text-light-primary') => h('button', { type: 'button', class: `font-body text-label-lg ${tone} hover:underline cursor-pointer`, onclick: attempt(run) }, label);
+  const link = (label, run, tone = '') => h('button', { type: 'button', class: `btn ${tone}`, onclick: attempt(run) }, label);
   const demoGuest = demo?.guests?.find((g) => g.stay_id === t.stay_id);
   put($('#drawer-links'),
     can('close') ? link('Confirm and close', () => act({ action: 'close' })) : '',
@@ -217,9 +228,9 @@ function askMove(move) {
   if (hold) options($('#move-reason'), meta.hold_reasons.map((r) => [r, r]), meta.hold_reasons[0]);
   say('#move-note-label', move.label ?? (hold ? 'Note (optional)' : move.actions.includes('resolve') ? 'What was done?' : 'What still needs doing?'));
   $('#move-note').value = ''; $('#move-note').required = !hold; show('#move-form', true);
-  $('#move-form').scrollIntoView({ block: 'nearest' }); $(hold ? '#move-reason' : '#move-note').focus();
+  composer(); $('#drawer-body').scrollTop = 0; $(hold ? '#move-reason' : '#move-note').focus();
 }
-function cancelMove() { pending = null; show('#move-form', false); }
+function cancelMove() { pending = null; show('#move-form', false); composer(); }
 async function run(actions, extra = {}) {
   try { for (const action of actions) await api(`tickets/${openId}`, { action, ...extra }); } finally { sig = ''; await refresh(); }
 }
@@ -236,6 +247,7 @@ function audience(value) {
 }
 function noteLabels() {
   const guest = openT?.kind === 'guest' && toGuest;
+  $('#drawer-note-form').dataset.team = openT?.kind === 'guest' && !toGuest;
   say('#note-btn', guest ? 'Send' : 'Add Note');
   $('#drawer-note-input').placeholder = guest ? `Write to ${openT.guest_name}...` : openT?.kind === 'guest' ? 'Only staff can see this...' : 'Add an update for the team...';
 }
@@ -304,6 +316,7 @@ for (const column of $$('.column')) {
     if (pending) { shownId = t.id; audience(true); $('#ticket-drawer').showModal(); $('#move-note').focus(); }
   });
 }
+for (const tab of $$('.ptab')) tab.onclick = () => { pane(tab.dataset.pane); if (tab.dataset.pane === 'chat') toLatest(); else $('#drawer-body').scrollTop = 0; };
 $('#close-drawer-btn').onclick = () => $('#ticket-drawer').close();
 $('#ticket-drawer').onclick = (e) => { if (e.target === $('#ticket-drawer')) $('#ticket-drawer').close(); }; // a click beside the panel
 $('#ticket-drawer').onclose = () => { openId = null; cancelMove(); };
