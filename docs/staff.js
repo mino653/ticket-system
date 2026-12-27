@@ -3,7 +3,7 @@
 import { h, put, api, net, toast, attempt, sendOnEnter, dur, when, now, cap, $, $$ } from './ui.js';
 
 let me = null, demo = null, meta = null, hotel, timer, tickets = [], done = [], responses = [], unread = null, drawn = '', known = null;
-let openId = null, openT = null, shownId = null, shownThread = null, pending = null, sig = '', toGuest = true, dragged = null, loadSeq = 0;
+let tabPicked = false, openId = null, openT = null, shownId = null, shownThread = null, pending = null, sig = '', toGuest = true, dragged = null, loadSeq = 0;
 const view = { filter: 'all', q: '', internal: false };
 const LIVE = ['open', 'acknowledged', 'in_progress', 'on_hold'];
 const COLUMN = { open: 'new', acknowledged: 'progress', in_progress: 'progress', on_hold: 'waiting', resolved: 'resolved', closed: 'resolved' };
@@ -19,6 +19,7 @@ const say = (id, msg = '') => { $(id).textContent = msg; };
 const sym = (name, cls = '') => h('span', { class: `material-symbols-outlined ${cls}`, 'aria-hidden': 'true' }, name);
 const waitingReply = (t) => t.last_from === 'guest' && LIVE.includes(t.status);
 const said = (t) => t.last_message || 'Sent a photo';
+const phone = () => matchMedia('(max-width: 767px)').matches;
 const roleName = () => ({ grm: 'Duty Manager', gre: 'Guest Services', hod: `${me.dept} lead`, staff: me.dept })[me.role];
 
 // ---- Cards
@@ -31,31 +32,51 @@ function priority(t) {
 const isUrgent = (t) => t.priority === 'urgent';
 const badge = ([label, tone]) => h('span', { class: `inline-flex items-center px-sm py-xs rounded-full font-body text-label-sm ${tone}` }, label);
 const ago = (at) => { const m = Math.max(0, Math.round((now() - at) / 60e3)); return m < 1 ? 'now' : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago`; };
+// The one thing most likely to be done next with this ticket.
+function nextStep(t) {
+  const can = (a) => t.actions.includes(a);
+  if (waitingReply(t) && can('comment')) return ['Reply', () => replyTo(t.id)];
+  if ((t.status === 'open' || t.status === 'acknowledged') && can('start')) return ['Start work', () => quick(t, 'start')];
+  if (t.status === 'in_progress' && can('resolve')) return ['Resolve', async () => { await openTicket(t.id); await moveTo('resolved'); }];
+  if (t.status === 'on_hold' && can('resume')) return ['Resume', () => quick(t, 'resume')];
+  return null;
+}
+async function quick(t, action) {
+  try { await api(`tickets/${t.id}`, { action }); } finally { await refresh(); }
+  toast(`${t.location} is now In Progress.`, phone() ? ['Show', () => showColumn('progress')] : null);
+}
+async function replyTo(id) {
+  await openTicket(id); audience(true);
+  $('#drawer-notes').lastElementChild?.scrollIntoView({ block: 'nearest' }); $('#drawer-note-input').focus();
+}
 function card(t) {
-  const text = t.details || (t.title === t.category ? '' : t.category), reply = waitingReply(t);
-  const el = h('div', { role: 'button', tabindex: '0', draggable: 'true', 'data-id': t.id, class: `card bg-light-surface-container-lowest border ${reply ? 'waiting-reply border-light-primary ring-1 ring-light-primary' : 'border-light-outline-variant'} rounded-md p-lg hover:border-light-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change flex flex-col gap-sm cursor-pointer`,
-    onclick: attempt(() => openTicket(t.id)), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); attempt(() => openTicket(t.id))(); } },
-    ondragstart: (e) => { dragged = t; e.dataTransfer.setData('text/plain', t.code); }, ondragend: () => { dragged = null; } },
+  const text = t.details || (t.title === t.category ? '' : t.category), reply = waitingReply(t), next = nextStep(t);
+  const late = t.breached && LIVE.includes(t.status);
+  return h('article', { 'data-id': t.id, draggable: matchMedia('(pointer: fine)').matches ? 'true' : null, class: `card ticket ${reply ? 'ticket-reply' : ''}`,
+    onclick: attempt(() => openTicket(t.id)), ondragstart: (e) => { dragged = t; e.dataTransfer.setData('text/plain', t.code); }, ondragend: () => { dragged = null; } },
   h('div', { class: 'flex items-center justify-between gap-sm' }, h('span', { class: 'font-mono text-mono-sm text-light-on-surface-variant tabular-nums truncate' }, `${t.code} · ${t.location}`),
     h('span', { class: 'flex items-center gap-xs shrink-0' }, t.vip ? badge(['VIP', 'bg-warning-container text-on-warning-container']) : '', badge(priority(t)))),
-  h('h3', { class: 'font-body text-title-md text-light-on-surface break-words' }, t.title),
+  h('h3', { class: 'font-body text-title-md break-words' }, h('button', { type: 'button', class: 'open text-left cursor-pointer' }, t.title)),
   text ? h('p', { class: 'font-body text-body-md text-light-on-surface-variant line-clamp-2 break-words' }, text) : '',
   reply ? h('p', { class: 'said flex items-start gap-xs rounded-sm bg-success-container text-on-success-container px-sm py-xs font-body text-body-md' }, sym('chat_bubble', 'text-[16px] mt-0.5 shrink-0'), h('span', { class: 'line-clamp-1 break-all' }, said(t))) : '',
   h('div', { class: 'flex flex-wrap gap-xs empty:hidden' },
     t.status === 'on_hold' && t.hold_reason ? badge([t.hold_reason, 'bg-warning-container text-on-warning-container']) : '',
     t.escalated && LIVE.includes(t.status) ? badge(['Escalated', 'bg-light-error-container text-light-on-error-container']) : ''),
   h('div', { class: 'mt-auto pt-sm border-t border-light-outline-variant flex items-center justify-between gap-sm' },
-    h('span', { class: 'font-body text-label-sm text-light-on-surface-variant truncate' }, t.assignee ?? 'Unassigned'),
-    t.status === 'resolved' ? h('span', { class: 'font-body text-label-sm text-light-on-surface-variant shrink-0' }, 'Guest to confirm') :
-    t.breached && LIVE.includes(t.status) ? h('span', { class: 'font-mono text-mono-sm text-light-error tabular-nums shrink-0' }, `Late · ${ago(t.created_at)}`) : h('span', { class: 'font-mono text-mono-sm text-light-on-surface-variant tabular-nums shrink-0' }, ago(t.created_at))));
-  return el;
+    h('div', { class: 'flex flex-col min-w-0' },
+      h('span', { class: 'font-body text-label-sm truncate' }, t.assignee ?? 'Unassigned'),
+      h('span', { class: `font-mono text-mono-sm tabular-nums ${late ? 'text-light-error' : 'text-light-on-surface-variant'}` }, t.status === 'resolved' ? 'Guest to confirm' : late ? `Late · ${ago(t.created_at)}` : ago(t.created_at))),
+    next ? h('button', { type: 'button', class: `quick btn shrink-0 ${next[0] === 'Reply' ? 'btn-primary' : ''}`, onclick: attempt(async (e) => {
+      e.stopPropagation(); const button = e.currentTarget; button.disabled = true;
+      try { await next[1](); } finally { button.disabled = false; }
+    }) }, next[0]) : ''));
 }
 // Live tickets, plus what was finished today even after the guest confirmed it.
 const everything = () => [...tickets, ...done.filter((d) => !tickets.some((t) => t.id === d.id))];
 function draw() {
   const kind = view.internal ? 'internal' : 'guest', all = everything().filter((t) => t.kind === kind);
   const shown = all.filter((t) => (!view.q || [t.location, t.code, t.title, t.category, t.guest_name, t.assignee].some((x) => x?.toLowerCase().includes(view.q)))
-    && (view.filter === 'all' || (view.filter === 'urgent' ? isUrgent(t) : t.category === view.filter)));
+    && (view.filter === 'all' || (view.filter === 'urgent' ? isUrgent(t) : view.filter === 'mine' ? t.assignee_id === me.id : t.category === view.filter)));
   const midnight = new Date(now()).setHours(0, 0, 0, 0), times = responses.filter((r) => r[0] === kind).map((r) => r[1]);
   say('#kpi-active', all.filter((t) => LIVE.includes(t.status)).length);
   say('#kpi-urgent', all.filter((t) => LIVE.includes(t.status) && isUrgent(t)).length);
@@ -64,14 +85,21 @@ function draw() {
   const next = JSON.stringify([shown.map(({ used_ms, held_ms, ...t }) => t), Math.floor(now() / 60e3)]);
   if (next === drawn) return; drawn = next;
   const focused = document.activeElement?.closest?.('.card')?.dataset.id;
+  const counts = {};
   // A guest waiting for an answer comes first, newest message on top; then the newest tickets.
   const sorted = shown.toSorted((a, b) => (waitingReply(b) ? b.last_at : 0) - (waitingReply(a) ? a.last_at : 0) || b.created_at - a.created_at);
   for (const key of ['new', 'progress', 'waiting', 'resolved']) {
     const mine = sorted.filter((t) => COLUMN[t.status] === key);
-    say(`#count-${key}`, mine.length);
+    say(`#count-${key}`, mine.length); say(`#tab-count-${key}`, mine.length); counts[key] = mine.length;
     put($(`#col-${key}`), mine.length ? mine.map(card) : h('p', { class: 'py-xl text-center font-body text-body-md text-light-on-surface-variant' }, 'Nothing here'));
   }
-  if (focused) $(`.card[data-id="${focused}"]`)?.focus();
+  if (focused) $(`.card[data-id="${focused}"] .open`)?.focus();
+  // The first time, a phone opens on the first column that has something in it.
+  if (!tabPicked) { tabPicked = true; showColumn(Object.keys(counts).find((k) => counts[k]) ?? 'new'); }
+}
+function showColumn(key) {
+  $('#kanban-board').dataset.show = key;
+  for (const tab of $$('.tab')) tab.setAttribute('aria-selected', tab.dataset.tab === key);
 }
 
 // ---- Loading
@@ -115,7 +143,7 @@ async function openTicket(id) {
   if (shownId !== id) { shownId = id; $('#drawer-note-input').value = ''; $('#drawer-history-box').open = false; audience(true); }
   cancelMove();
   if (!await fill()) return;
-  if (!$('#ticket-drawer').open) { $('#ticket-drawer').showModal(); $('#ticket-drawer > div').scrollTop = 0; }
+  if (!$('#ticket-drawer').open) { $('#ticket-drawer').showModal(); $('#drawer-body').scrollTop = 0; }
 }
 function options(select, list, value) {
   const sigOf = JSON.stringify([list, value]);
@@ -138,11 +166,9 @@ async function fill() {
   say('#drawer-desc', t.details || t.title);
   put($('#drawer-photo'), first?.photo ? photo(first.photo) : '');
 
-  for (const b of $$('.status-move-btn')) {
-    const to = b.dataset.status, current = COLUMN[t.status] === to;
-    for (const c of ['border-light-primary', 'bg-light-surface-container-low', 'text-light-primary']) b.classList.toggle(c, current);
-    b.classList.toggle('border-light-outline-variant', !current);
-    b.setAttribute('aria-current', current); b.disabled = !movable(t, to) && !current;
+  for (const b of $$('.step')) {
+    const current = COLUMN[t.status] === b.dataset.status;
+    b.setAttribute('aria-current', current); b.disabled = !movable(t, b.dataset.status) && !current;
   }
   const team = meta.staff.filter((u) => u.dept_id === t.dept_id);
   options($('#drawer-assignee'), [['', 'Unassigned'], ...team.map((u) => [u.id, `${u.name} (${t.dept})`]), ...(t.assignee_id && !team.some((u) => u.id === t.assignee_id) ? [[t.assignee_id, t.assignee]] : [])], t.assignee_id ?? '');
@@ -203,14 +229,9 @@ async function moveTo(to) {
   if (actions.some((a) => ['hold', 'resolve', 'reopen'].includes(a))) return askMove({ actions });
   cancelMove(); await run(actions);
 }
-function press(button, on) {
-  button.setAttribute('aria-pressed', on);
-  for (const c of ['bg-light-surface-container-lowest', 'text-light-on-surface', 'shadow-sm']) button.classList.toggle(c, on);
-  button.classList.toggle('text-light-on-surface-variant', !on);
-}
 function audience(value) {
   toGuest = value;
-  for (const b of $$('.audience')) press(b, (b.dataset.guest === 'true') === value);
+  for (const b of $$('.audience')) b.setAttribute('aria-pressed', (b.dataset.guest === 'true') === value);
   noteLabels();
 }
 function noteLabels() {
@@ -225,6 +246,7 @@ function accountMenu() {
   const go = (query) => () => { location.href = `${document.body.dataset.manage}?${query}`; };
   const lead = ['grm', 'gre'].includes(me.role), line = () => h('hr', { class: 'my-xs border-light-outline-variant' });
   put($('#account-menu'),
+    h('p', { class: 'px-md py-sm font-body text-label-lg' }, `${me.name} · ${roleName()}`), line(),
     lead ? item('Apartments and guests', go('page=rooms')) : '',
     item('Closed tickets', go('page=history')),
     me.role !== 'staff' ? item('Reports', go('page=reports')) : '',
@@ -238,7 +260,7 @@ function accountMenu() {
 function signedOut(message) {
   me = null; clearInterval(timer); unread = null; known = null; drawn = ''; openId = openT = shownId = null;
   for (const id of ['#ticket-drawer', '#password-dialog']) if ($(id).open) $(id).close();
-  show('#board', false); show('#header-actions', false); show('#signin', true);
+  show('#board', false); show('#header-actions', false); show('#bottom-nav', false); show('#signin', true);
   say('#signin-note', message ?? 'Use your work email and password.');
 }
 net.onSignedOut = () => me && signedOut('You have been signed out. Please sign in again.');
@@ -249,31 +271,27 @@ async function start() {
   clearInterval(timer); unread = null; known = null; drawn = '';
   if (!me) return false;
   if ($('#ticket-drawer').open) $('#ticket-drawer').close();
-  meta = await api('meta');
-  show('#signin', false); show('#board', true); show('#header-actions', true);
-  say('#who', `${me.name} · ${roleName()}`);
-  show('#rooms-link', ['grm', 'gre'].includes(me.role), 'inline-flex');
+  meta = await api('meta'); tabPicked = false;
+  show('#signin', false); show('#board', true); show('#header-actions', true); show('#bottom-nav', true);
+  say('#who', `${me.name} · ${roleName()}`); say('#initials', me.name.split(' ').map((w) => w[0]).slice(0, 2).join(''));
+  for (const id of ['#rooms-link', '#nav-rooms']) $(id).classList.toggle('!hidden', !['grm', 'gre'].includes(me.role));
   accountMenu(); await refresh();
   timer = setInterval(() => !document.hidden && refresh().catch(() => {}), 5e3);
   return true;
 }
 
 const page = document.body.dataset;
-$('#guest-link').href = page.guest; $('#rooms-link').href = `${page.manage}?page=rooms`; $('#new-link').href = `${page.manage}?page=rooms&new=1`;
+for (const [ids, href] of [[['#guest-link', '#nav-guest'], page.guest], [['#rooms-link', '#nav-rooms'], `${page.manage}?page=rooms`], [['#new-link', '#nav-new'], `${page.manage}?page=rooms&new=1`]]) for (const id of ids) $(id).href = href;
+$('#nav-board').onclick = (e) => { e.preventDefault(); scrollTo({ top: 0, behavior: 'smooth' }); };
+for (const tab of $$('.tab')) tab.onclick = () => { showColumn(tab.dataset.tab); scrollTo({ top: 0 }); };
 $('#signin-form').onsubmit = async (e) => { e.preventDefault(); say('#signin-error'); try { await signIn({ email: $('#signin-email').value, password: $('#signin-password').value }); $('#signin-password').value = ''; } catch (x) { say('#signin-error', x.message); } };
 $('#password-form').onsubmit = async (e) => { e.preventDefault(); say('#password-error'); try { await api('password', { current: $('#password-current').value, password: $('#password-new').value }); $('#password-dialog').close(); toast('Password changed.'); } catch (x) { say('#password-error', x.message); } };
 $('#password-cancel').onclick = () => $('#password-dialog').close();
 $('#board-search').oninput = (e) => { view.q = e.target.value.trim().toLowerCase(); draw(); };
-function chip(el, on) {
-  el.setAttribute('aria-pressed', on);
-  for (const c of ['bg-light-primary', 'text-light-on-primary', 'border-light-primary']) el.classList.toggle(c, on);
-  for (const c of ['bg-light-surface-container-lowest', 'border-light-outline-variant']) el.classList.toggle(c, !on);
-  el.classList.toggle(el.dataset.filter === 'urgent' ? 'text-light-error' : 'text-light-on-surface', !on);
-}
-for (const c of $$('.filter-chip')) c.onclick = () => { view.filter = c.dataset.filter; for (const other of $$('.filter-chip')) chip(other, other === c); draw(); };
+const choose = (buttons, chosen) => { for (const b of buttons) b.setAttribute('aria-pressed', b === chosen); };
+for (const c of $$('.chip')) c.onclick = () => { view.filter = c.dataset.filter; choose($$('.chip'), c); draw(); };
 for (const b of $$('.kind')) b.onclick = () => {
-  view.internal = b.dataset.kind === 'internal';
-  for (const other of $$('.kind')) press(other, other === b);
+  view.internal = b.dataset.kind === 'internal'; choose($$('.kind'), b);
   say('#board-title', view.internal ? 'Internal Ticket Board' : 'Guest Ticket Board'); draw();
 };
 for (const column of $$('.column')) {
@@ -289,7 +307,7 @@ for (const column of $$('.column')) {
 $('#close-drawer-btn').onclick = () => $('#ticket-drawer').close();
 $('#ticket-drawer').onclick = (e) => { if (e.target === $('#ticket-drawer')) $('#ticket-drawer').close(); }; // a click beside the panel
 $('#ticket-drawer').onclose = () => { openId = null; cancelMove(); };
-for (const b of $$('.status-move-btn')) b.onclick = attempt(() => moveTo(b.dataset.status));
+for (const b of $$('.step')) b.onclick = attempt(() => moveTo(b.dataset.status));
 $('#move-cancel').onclick = cancelMove;
 $('#move-form').onsubmit = attempt(async (e) => {
   e.preventDefault(); if (!pending || $('#move-confirm').disabled) return;

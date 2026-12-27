@@ -21,19 +21,20 @@ export async function staffApp(c) {
   if (query.has('new')) await newTicket();
 }
 function drawNav() {
-  const item = (label, ic, on, run, n, hot) => h('button', { 'aria-current': on && 'page', onclick: attempt(run) }, ic, h('span', {}, label), n > 0 && h('em', { class: hot && 'hot' }, n));
+  // Phones show the short name under each icon.
+  const item = (label, short, ic, on, run) => h('button', { 'aria-current': on && 'page', onclick: attempt(run) }, ic, h('span', { class: 'long' }, label), h('span', { class: 'short' }, short));
   put(nav,
-    h('button', { onclick: () => { location.href = document.body.dataset.staff; } }, icon('layout-grid'), h('span', {}, 'Ticket board')),
+    item('Ticket board', 'Board', icon('layout-grid'), false, () => { location.href = document.body.dataset.staff; }),
     h('hr'),
-    ...[['rooms', 'Apartments and guests', 'bed-double', lead()], ['history', 'Closed tickets', 'history', true], ['reports', 'Reports', 'chart-column', me.role !== 'staff'], ['team', 'Team', 'users', me.role === 'grm'], ['types', 'Request types', 'settings', me.role === 'grm']]
-      .filter((x) => x[3]).map(([k, l, ic]) => item(l, icon(ic), S.page === k, () => go(k))));
+    ...[['rooms', 'Apartments and guests', 'Rooms', 'bed-double', lead()], ['history', 'Closed tickets', 'Closed', 'history', true], ['reports', 'Reports', 'Reports', 'chart-column', me.role !== 'staff'], ['team', 'Team', 'Team', 'users', me.role === 'grm'], ['types', 'Request types', 'Types', 'settings', me.role === 'grm']]
+      .filter((x) => x[4]).map(([k, label, short, ic]) => item(label, short, icon(ic), S.page === k, () => go(k))));
 }
 async function go(page) {
   S.page = page; drawNav();
   await { rooms: roomsPage, history: historyPage, reports: reportsPage, team: teamPage, types: typesPage }[page]();
   main.scrollTop = 0;
 }
-const bar = (title, ...right) => h('header', { class: 'bar' }, h('h1', {}, title), h('div', { class: 'right' }, right, bell, h('button', { class: 'primary', onclick: attempt(() => newTicket()) }, icon('plus'), h('span', {}, 'New ticket'))));
+const bar = (title, ...right) => h('header', { class: 'bar' }, h('h1', {}, title), h('div', { class: 'right' }, right, bell, h('button', { class: 'primary', onclick: attempt(() => newTicket()) }, icon('plus'), h('span', {}, 'New', h('span', { class: 'long' }, ' ticket')))));
 
 export async function refresh() {
   tickets = await api('tickets');
@@ -161,7 +162,7 @@ async function roomsPage() {
       h('p', { class: 'intro' }, 'The PIN is shown only now. You can make a new one at any time.'), h('footer', {}, h('button', { onclick: () => print() }, icon('printer'), 'Print card'), h('button', { class: 'primary', onclick: closeModal }, 'Done'))]);
   };
   const checkIn = () => ask('Check in a guest', [{ name: 'room', label: 'Apartment number', required: true, max: 20 }, { name: 'guest_name', label: 'Guest name', required: true, max: 100 }, { name: 'phone', label: 'Mobile number (optional)', type: 'tel', max: 30, hint: 'Lets the guest sign in with a code.' }, { name: 'vip', label: 'VIP guest', type: 'checkbox' }], 'Check in', async (d) => { const s = await api('stays', d); await roomsPage(); pin(s); });
-  put(main, bar('Apartments and guests', h('button', { onclick: checkIn }, icon('key-round'), h('span', {}, 'Check in'))), h('div', { class: 'page' }, rows.length ? h('div', { class: 'rooms' }, rows.map((s) => {
+  put(main, bar('Apartments', h('button', { onclick: checkIn }, icon('key-round'), h('span', {}, 'Check in'))), h('div', { class: 'page' }, rows.length ? h('div', { class: 'rooms' }, rows.map((s) => {
     const mine = tickets.filter((t) => t.stay_id === s.id);
     return h('article', { class: 'roomcard' }, h('header', {}, h('b', { class: 'no' }, s.room), s.vip === 1 && h('span', { class: 'flag vip' }, icon('crown'), 'VIP'), h('button', { class: 'ghost square', 'aria-label': `Options for apartment ${s.room}`, onclick: (e) => menu(e.currentTarget, [
       { label: 'Make a new PIN', icon: 'key-round', run: () => ask('Make a new PIN?', [], 'Make new PIN', async () => pin(await api(`stays/${s.id}`, { action: 'pin' })), { intro: 'The old PIN stops working and the guest has to sign in again.' }) },
@@ -175,6 +176,7 @@ async function historyPage() {
   main.className = 'plainpage'; const out = h('div', { class: 'table' }); let wait, seq = 0;
   const load = attempt(async () => {
     const my = ++seq, rows = await api(`tickets?${new URLSearchParams({ view: 'closed', q: S.hq ?? '' })}`); if (my !== seq) return;
+    out.className = 'table stack closed';
     put(out, rows.length ? h('table', {}, h('thead', {}, h('tr', {}, ['Ticket', 'Where', 'Done by', 'Closed', 'Rating'].map((x) => h('th', {}, x)))), h('tbody', {}, rows.map((t) => h('tr', { onclick: attempt(() => openTicket(t.id)) }, h('td', {}, h('div', { class: 'cell' }, tile(t.icon, t.dept_id), h('div', {}, h('button', { class: 'plain' }, t.title), h('small', {}, t.code)))), h('td', {}, t.location, t.guest_name && h('small', {}, t.guest_name)), h('td', {}, t.assignee ?? t.dept), h('td', {}, t.status === 'cancelled' ? 'Cancelled ' : '', when(t.closed_at)), h('td', {}, t.rating ? h('span', { class: 'rating' }, icon('star'), t.rating) : ''))))) : h('div', { class: 'empty' }, icon('history'), h('b', {}, 'No closed tickets found')));
   });
   put(main, bar('Closed tickets'), h('div', { class: 'tools' }, h('label', { class: 'search' }, icon('search'), h('input', { type: 'search', placeholder: 'Search apartment, guest or ticket', 'aria-label': 'Search closed tickets', value: S.hq ?? '', oninput: (e) => { S.hq = e.target.value; clearTimeout(wait); wait = setTimeout(load, 200); } }))), h('div', { class: 'page flush' }, out));
@@ -202,7 +204,7 @@ async function teamPage() {
   main.className = 'plainpage'; const rows = await api('users'); meta = ctx.meta = await api('meta');
   const send = (u, body) => async () => { await api(`users/${u.id}`, body); if ($('#dialog').open) closeModal(); await teamPage(); };
   const add = () => ask('Add a person', [{ name: 'name', label: 'Name', required: true, max: 100 }, { name: 'email', label: 'Email', type: 'email', required: true }, { name: 'role', label: 'Role', type: 'select', value: 'staff', options: Object.entries(ROLE) }, { name: 'dept_id', label: 'Department', type: 'select', options: meta.departments.map((d) => [d.id, d.name]), hint: 'GRE and GRM always join Guest Relations.' }, { name: 'password', label: 'First password', type: 'password', required: true, auto: 'new-password', hint: 'At least 8 characters.' }], 'Add person', async (d) => { await api('users', d); closeModal(); await teamPage(); });
-  put(main, bar('Team', h('button', { onclick: add }, icon('plus'), h('span', {}, 'Add person'))), h('div', { class: 'page' }, h('div', { class: 'table' }, h('table', {}, h('thead', {}, h('tr', {}, ['Name', 'Role', 'Department', 'Open tickets', ''].map((x) => h('th', {}, x)))), h('tbody', {}, rows.map((u) => h('tr', { class: `still ${u.active ? '' : 'off'}` },
+  put(main, bar('Team', h('button', { onclick: add }, icon('plus'), h('span', {}, 'Add person'))), h('div', { class: 'page' }, h('div', { class: 'table stack team' }, h('table', {}, h('thead', {}, h('tr', {}, ['Name', 'Role', 'Department', 'Open tickets', ''].map((x) => h('th', {}, x)))), h('tbody', {}, rows.map((u) => h('tr', { class: `still ${u.active ? '' : 'off'}` },
     h('td', {}, h('div', { class: 'cell' }, avatar(u.name), h('div', {}, h('b', {}, u.name, u.active ? '' : ' (inactive)'), h('small', {}, u.email)))), h('td', {}, ROLE[u.role]), h('td', {}, u.dept), h('td', {}, tickets.filter((t) => t.assignee_id === u.id && LIVE.includes(t.status)).length || ''),
     h('td', { class: 'num' }, h('button', { class: 'ghost square', 'aria-label': `Options for ${u.name}`, onclick: (e) => menu(e.currentTarget, [{ label: 'Set a new password', icon: 'lock-keyhole', run: () => ask(`New password for ${u.name}`, [{ name: 'password', label: 'New password', type: 'password', required: true, auto: 'new-password', hint: 'At least 8 characters.' }], 'Save password', (d) => send(u, { action: 'password', ...d })()) },
       u.id !== me.id && (u.active ? { label: 'Deactivate', icon: 'ban', danger: true, run: () => ask(`Deactivate ${u.name}?`, [], 'Deactivate', send(u, { action: 'deactivate' }), { danger: true, intro: 'They are signed out, and their open tickets become unassigned.' }) } : { label: 'Activate', icon: 'check', run: attempt(send(u, { action: 'activate' })) })]) }, icon('ellipsis'))))))))));

@@ -13,3 +13,48 @@
 
 .material-symbols-outlined { font-family: 'Material Symbols Outlined'; font-weight: normal; font-style: normal; display: inline-block; width: 1em; height: 1em; line-height: 1 !important; letter-spacing: normal; text-transform: none; white-space: nowrap; overflow: hidden; direction: ltr; vertical-align: middle; font-feature-settings: 'liga'; -webkit-font-smoothing: antialiased; }
 .filled { font-variation-settings: 'FILL' 1; }
+
+/* Staff board */
+@layer components {
+  .btn { @apply inline-flex items-center justify-center gap-xs h-11 lg:h-10 px-md rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-body text-label-lg cursor-pointer transition-colors hover:bg-light-surface-container-low disabled:opacity-60 disabled:cursor-default; }
+  .btn-primary { @apply border-light-primary bg-light-primary text-light-on-primary hover:bg-light-tertiary; }
+  .icon-btn { @apply w-11 lg:w-10 px-0; }
+  /* 16px on phones stops the browser zooming in when a box is tapped */
+  .field { @apply w-full h-11 lg:h-10 px-md rounded-md border border-light-outline-variant bg-light-surface-container-lowest font-body text-[16px] lg:text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none disabled:bg-light-surface-container-low disabled:opacity-70; }
+  .label { @apply flex flex-col gap-xs font-body text-label-md text-light-on-surface; }
+  .term { @apply font-body text-label-sm text-light-on-surface-variant; }
+  .error { @apply empty:hidden font-body text-label-lg text-light-error; }
+  .seg { @apply inline-flex rounded-md bg-light-surface-container-highest p-xs gap-xs; }
+  .seg > button { @apply h-9 lg:h-8 px-md rounded-sm font-body text-label-md text-light-on-surface-variant cursor-pointer; }
+  .seg > button[aria-pressed=true] { @apply bg-light-surface-container-lowest text-light-on-surface shadow-sm; }
+  .chip { @apply shrink-0 h-9 lg:h-8 px-md rounded-full border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-body text-label-md cursor-pointer hover:bg-light-surface-container; }
+  .chip-urgent { @apply text-light-error hover:bg-light-error-container; }
+  .chip[aria-pressed=true] { @apply bg-light-primary border-light-primary text-light-on-primary; }
+  .kpi { @apply flex flex-col gap-xs min-w-0 bg-light-surface-container-lowest border border-light-outline-variant rounded-md px-sm sm:px-lg py-sm; }
+  .kpi-label { @apply whitespace-nowrap font-body text-label-sm text-light-on-surface-variant; }
+  .kpi-value { @apply font-body text-title-lg tabular-nums; }
+  .tab { @apply flex flex-col items-center justify-center h-14 rounded-md border border-light-outline-variant bg-light-surface-container-lowest font-body text-label-sm text-light-on-surface-variant cursor-pointer; }
+  .tab[aria-selected=true] { @apply bg-light-primary border-light-primary text-light-on-primary; }
+  .tab-count { @apply text-title-md tabular-nums; }
+  .column { @apply flex flex-col gap-md md:bg-light-surface-container-low md:border md:border-light-outline-variant md:rounded-lg md:p-md; }
+  .column-head { @apply hidden md:flex items-center justify-between px-xs; }
+  .column-head h2 { @apply flex items-center gap-sm font-body text-title-md; }
+  .dot { @apply w-2.5 h-2.5 rounded-full; }
+  .count { @apply inline-flex items-center justify-center min-w-[24px] h-6 px-sm rounded-full bg-light-surface-container-highest font-body text-label-sm tabular-nums; }
+  .cards { @apply flex flex-col gap-sm min-h-[120px]; }
+  .ticket { @apply flex flex-col gap-sm p-lg rounded-md border border-light-outline-variant bg-light-surface-container-lowest cursor-pointer transition-colors hover:border-light-primary; }
+  .ticket-reply { @apply border-light-primary ring-1 ring-light-primary; }
+  .step { @apply h-11 px-xs rounded-md border border-light-outline-variant font-body text-label-md leading-tight cursor-pointer hover:bg-light-surface-container-low disabled:opacity-40 disabled:cursor-default disabled:hover:bg-transparent; }
+  .step[aria-current=true] { @apply bg-light-primary border-light-primary text-light-on-primary hover:bg-light-primary; }
+  .nav-item { @apply flex-1 flex flex-col items-center justify-center gap-xs h-16 font-body text-label-sm text-light-on-surface-variant; }
+  .popup { @apply fixed inset-auto top-16 right-4 m-0 p-sm rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface shadow-lg; }
+}
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+@media (max-width: 767px) {
+  #kanban-board > .column { display: none; }
+  #kanban-board[data-show=new] > [data-column=new],
+  #kanban-board[data-show=progress] > [data-column=progress],
+  #kanban-board[data-show=waiting] > [data-column=waiting],
+  #kanban-board[data-show=resolved] > [data-column=resolved] { display: flex; }
+}

@@ -9,7 +9,7 @@ There are two main pages, each with its own sign-in:
 | Guest | `/guest` | Guests in house | QR code on their welcome card, a code sent to their phone, or apartment number and PIN |
 | Staff board | `/staff` | Departments, guest relations (GRE) and managers (GRM) | Work email and password |
 
-The staff board has four columns: New, In Progress, Waiting on Guest and Resolved. Click a card to move it, assign it and reply to the guest. A third page, `/manage`, is linked from the board's header: check-in and welcome cards, closed tickets, reports, team, request types and new tickets.
+The staff board has four columns: New, In Progress, Waiting on Guest and Resolved. Each card has a button for its next step (**Start work**, **Reply**, **Resolve**, **Resume**); open the card to assign it or change anything else. On a phone the board shows one column at a time, with tabs and a bottom bar. A third page, `/manage`, is linked from the board's header: check-in and welcome cards, closed tickets, reports, team, request types and new tickets.
 
 **Try the demo** (made-up hotel, nothing is shared): [staff page](https://mino653.github.io/ticket-system/docs/staff.html) and [guest page](https://mino653.github.io/ticket-system/docs/guest.html). Open both in one browser and they talk to each other. The demo keeps its data in your browser, so don't use it for real guests.
 

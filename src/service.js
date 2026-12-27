@@ -209,6 +209,7 @@ function rules(q, now, attempts) {
     };
     if (me.kind === 'guest') return v;
     return {
+      actions: allowed(me, t),
       ...v, priority: t.priority, category_id: t.category_id, dept_id: t.dept_id, assignee_id: t.assignee_id, assignee: t.assignee, requester: t.requester, requester_id: t.requester_id, stay_id: t.stay_id,
       guest_name: t.guest_name, vip: !!t.vip, hold_reason: t.hold_reason, escalated: !!t.escalated, reopened: t.reopened,
       responded_at: t.responded_at, respond_due: t.created_at + t.respond_ms, respond_ms: t.respond_ms,
