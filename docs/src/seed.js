@@ -22,8 +22,8 @@ export async function seedDemo(db) {
   const start = clock, MIN = 60e3, at = (minsAgo) => { clock = start - minsAgo * MIN; };
   at(13.5 * 1440);
   const S = {}, guests = []; let guestPin;
-  for (const [room, guest_name, vip] of [['204', 'Karan Mehta'], ['311', 'Elena Rossi'], ['412', 'Ananya Rao', true], ['508', 'James Okoye'], ['615', 'Hana Suzuki'], ['701', 'Omar Haddad', true]]) {
-    const s = await svc.checkIn(U.Meera, { room, guest_name, vip }); if (room === '412') guestPin = s.pin;
+  for (const [room, guest_name, vip, phone] of [['204', 'Karan Mehta', false, '0143'], ['311', 'Elena Rossi', false, '0144'], ['412', 'Ananya Rao', true, '0142'], ['508', 'James Okoye', false, '0145'], ['615', 'Hana Suzuki', false, '0146'], ['701', 'Omar Haddad', true, '0147']]) {
+    const s = await svc.checkIn(U.Meera, { room, guest_name, vip, phone: `+1 (415) 555-${phone}` }); if (room === '412') guestPin = s.pin;
     guests.push({ label: `Guest, room ${room}`, room, pin: s.pin, stay_id: s.id });
     S[room] = { kind: 'guest', role: 'guest', stay_id: s.id, name: guest_name, room };
   }
@@ -72,7 +72,7 @@ export async function seedDemo(db) {
   clock = start; await svc.sweep();
   const { m } = await db.get('SELECT max(id) AS m FROM notifications');
   await db.run('UPDATE notifications SET is_read = 1 WHERE id <= ?', m - 12);
-  await svc.saveSettings(U.Meera, { hotel: 'Hotel Sample' });
+  await svc.saveSettings(U.Meera, { hotel: 'Veranda Residences' });
 
   // One-click accounts for the sign-in page.
   return {

@@ -2,7 +2,8 @@
 // neither accepts the other's. Used by the server and by the browser-only demo.
 import { AppError } from './service.js';
 
-export function createRoutes(svc) {
+// `sms(number, message)` sends a text message. Without it, guests sign in by QR code or room and PIN.
+export function createRoutes(svc, { sms } = {}) {
   const both = [
     ['GET', /^tickets$/, ({ me, query }) => svc.list(me, query)],
     ['POST', /^tickets$/, ({ me, body }) => svc.create(me, body)],
@@ -35,6 +36,15 @@ export function createRoutes(svc) {
     const [, area, rest] = /^\/api\/(guest|staff)\/([\w./-]+)$/.exec(path) ?? [];
     if (!area) throw new AppError(404, 'Not found.');
     if (method === 'POST' && rest === 'login') return { session: await (area === 'staff' ? svc.staffLogin : svc.guestLogin)(body, ip), data: {} };
+    if (method === 'POST' && area === 'guest' && rest === 'code') {
+      if (!sms && !demo) throw new AppError(503, 'Codes by text message are not set up here. Use the QR code on your welcome card, or your room number and PIN.');
+      const { phone, code } = await svc.guestCode(body, ip);
+      // The demo sends nothing and shows the code on the screen instead.
+      if (demo) { if (!code) throw new AppError(404, 'No demo guest has that number. Try +1 (415) 555-0142.'); return { data: { demoCode: code } }; }
+      // Answered the same way whether or not the number is known, so nobody can find out who is staying.
+      if (code) Promise.resolve(sms(body.phone, `Your code is ${code}. It works for 10 minutes.`)).catch((e) => console.error('Could not send a sign-in code', e.message));
+      return { data: {} };
+    }
     if (method === 'POST' && rest === 'logout') { await svc.logout(token); return { session: { token: '', maxAge: 0 }, data: {} }; }
     let me = await svc.whoami(token);
     if (me?.kind !== area) me = null;

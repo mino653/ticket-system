@@ -2,19 +2,277 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#14347f">
-<title>Guest services</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0B6945">
+<title>Report an Issue — Veranda Residences</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="preload" href="fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css">
+<link rel="preload" href="fonts/symbols.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="guest.css">
 </head>
-<body data-page="guest" data-guest="guest" data-staff="staff">
-<div id="app"></div>
-<dialog id="drawer" class="drawer"></dialog>
-<dialog id="dialog"></dialog>
-<div id="toast" popover="manual" role="status"></div>
-<noscript>This page needs JavaScript.</noscript>
-<script type="module" src="app.js"></script>
+<body data-page="guest" data-guest="guest" data-staff="staff" class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col">
+    <header class="border-b border-light-outline-variant bg-light-surface">
+      <div class="max-w-6xl mx-auto px-lg lg:px-2xl py-lg flex items-center justify-between gap-lg">
+        <div class="flex items-center gap-md">
+          <div class="w-10 h-10 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">villa</span>
+          </div>
+          <div class="flex flex-col">
+            <span id="hotel-name" class="font-headline text-title-md sm:text-title-lg text-light-on-surface">Veranda Residences</span>
+            <span class="font-body text-label-sm text-light-on-surface-variant">Guest Care &amp; Support</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-lg shrink-0">
+          <div class="hidden sm:flex items-center gap-xs text-light-on-surface-variant">
+            <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">call</span>
+            <span class="font-body text-body-md tabular-nums">24/7 Front Desk · Ext. 0</span>
+          </div>
+          <a id="staff-link" href="staff" class="shrink-0 inline-flex items-center justify-center gap-xs px-md sm:px-lg py-sm rounded-md bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span>
+            <span class="font-body text-label-lg">Staff Board</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 w-full max-w-6xl mx-auto px-lg lg:px-2xl py-2xl lg:py-3xl">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-2xl lg:gap-3xl items-start">
+        <section class="lg:col-span-5 flex flex-col gap-xl">
+          <div class="flex flex-col gap-md">
+            <h1 class="font-headline text-display-lg-mobile lg:text-display-lg text-light-on-surface text-balance">Something not quite right in your apartment?</h1>
+            <p class="font-body text-body-lg text-light-on-surface-variant text-pretty max-w-prose">Scan the QR code in your stay or verify with your phone number — our on-site concierge and maintenance team will take care of it right away.</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-md">
+            <article class="bg-light-surface-container-low border border-light-outline-variant rounded-lg p-xl flex items-start gap-md">
+              <div class="w-10 h-10 rounded-full bg-light-surface-container-lowest border border-light-outline-variant flex items-center justify-center shrink-0 text-light-primary">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">schedule</span>
+              </div>
+              <div class="flex flex-col gap-xs">
+                <h2 class="font-body text-title-md text-light-on-surface">Average response in 15 mins</h2>
+                <p class="font-body text-body-md text-light-on-surface-variant text-balance">Our on-site team monitors requests around the clock.</p>
+              </div>
+            </article>
+            <article class="bg-light-surface-container-low border border-light-outline-variant rounded-lg p-xl flex items-start gap-md">
+              <div class="w-10 h-10 rounded-full bg-light-surface-container-lowest border border-light-outline-variant flex items-center justify-center shrink-0 text-light-secondary">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">lock_person</span>
+              </div>
+              <div class="flex flex-col gap-xs">
+                <h2 class="font-body text-title-md text-light-on-surface">Entry only with your permission</h2>
+                <p class="font-body text-body-md text-light-on-surface-variant text-balance">Choose whether staff may enter while you’re away or knock first.</p>
+              </div>
+            </article>
+          </div>
+          <div class="p-lg rounded-md bg-light-surface-container border border-light-outline-variant flex items-center gap-md">
+            <span class="material-symbols-outlined text-[20px] text-light-primary shrink-0" aria-hidden="true">support_agent</span>
+            <p class="font-body text-body-md text-light-on-surface">Locked out or dealing with an active water leak? Call Front Desk immediately at <span class="font-mono text-mono-md tabular-nums">+1 (415) 555-0194</span>.</p>
+          </div>
+        </section>
+
+        <section class="lg:col-span-7 flex flex-col gap-xl">
+          <div id="ticket-form-card" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-xl lg:p-2xl shadow-sm">
+            <form id="guest-ticket-form" class="flex flex-col gap-xl" novalidate>
+              <div class="flex items-center justify-between gap-md border-b border-light-outline-variant pb-lg">
+                <div class="flex flex-col gap-xs">
+                  <h2 class="font-headline text-headline-md text-light-on-surface">Report an Apartment Issue</h2>
+                  <p class="font-body text-body-md text-light-on-surface-variant">Verify with QR code or phone number · No password needed</p>
+                </div>
+                <span role="status" class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-success-container text-on-success-container shrink-0">
+                  <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+                  <span class="font-body text-label-sm">Team Online</span>
+                </span>
+              </div>
+
+              <div id="verify" class="bg-light-surface-container-low border border-light-outline-variant rounded-md p-lg flex flex-col gap-md">
+                <div class="flex flex-wrap items-center justify-between gap-sm">
+                  <span class="font-body text-label-md text-light-on-surface">1. Verify your stay</span>
+                  <div id="auth-tabs" class="inline-flex rounded-md bg-light-surface-container-highest p-xs gap-xs" role="tablist" aria-label="Verification method">
+                    <button type="button" id="tab-qr" role="tab" aria-selected="true" class="auth-tab px-md py-xs rounded-sm bg-light-surface-container-lowest text-light-on-surface font-body text-label-md shadow-sm transition-colors duration-state-change ease-state-change cursor-pointer">Scan QR Code</button>
+                    <button type="button" id="tab-phone" role="tab" aria-selected="false" class="auth-tab px-md py-xs rounded-sm text-light-on-surface-variant hover:text-light-on-surface font-body text-label-md transition-colors duration-state-change ease-state-change cursor-pointer">Phone Number</button>
+                  </div>
+                </div>
+
+                <div id="panel-verified" class="hidden flex-col sm:flex-row items-center justify-between gap-lg bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-lg">
+                  <div class="flex items-center gap-md">
+                    <div class="w-14 h-14 rounded-md bg-success-container text-on-success-container flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-[28px]" aria-hidden="true">verified</span></div>
+                    <div class="flex flex-col gap-xs">
+                      <span id="verified-title" class="font-body text-title-md text-light-on-surface"></span>
+                      <span class="font-body text-body-md text-light-on-surface-variant">Stay active · Ready to submit your request</span>
+                    </div>
+                  </div>
+                  <button type="button" id="sign-out-btn" class="font-body text-label-md text-light-primary hover:underline cursor-pointer self-start shrink-0 sm:self-center">Not you? Sign out</button>
+                </div>
+
+                <div id="panel-qr" class="flex flex-col gap-md bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-lg">
+                  <div class="flex flex-col sm:flex-row items-center justify-between gap-lg">
+                    <div class="flex items-center gap-md">
+                      <div class="w-14 h-14 rounded-md bg-light-primary-container text-light-on-primary-container flex items-center justify-center shrink-0 border border-light-outline-variant"><span class="material-symbols-outlined text-[28px]" aria-hidden="true">qr_code_scanner</span></div>
+                      <div class="flex flex-col gap-xs">
+                        <span class="font-body text-title-md text-light-on-surface">Scan your apartment QR card</span>
+                        <span class="font-body text-body-md text-light-on-surface-variant">Located on your welcome table or inside the entry door</span>
+                      </div>
+                    </div>
+                    <button type="button" id="scan-qr-btn" class="shrink-0 inline-flex items-center justify-center gap-xs px-lg py-sm rounded-md bg-light-primary-container text-light-on-primary-container hover:opacity-90 font-body text-label-lg transition-colors duration-state-change ease-state-change cursor-pointer">
+                      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">photo_camera</span><span id="scan-label">Scan QR</span>
+                    </button>
+                  </div>
+                  <video id="camera" class="hidden w-full max-h-64 rounded-md bg-light-inverse-surface object-cover" muted playsinline aria-label="Camera view"></video>
+                  <div class="flex flex-wrap gap-x-lg gap-y-sm">
+                    <label class="font-body text-label-md text-light-primary hover:underline cursor-pointer self-start inline-flex items-center gap-xs focus-within:underline"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">upload</span>Use a picture of the card<input id="qr-file" type="file" accept="image/*" class="sr-only"></label>
+                    <button type="button" id="pin-toggle" class="font-body text-label-md text-light-primary hover:underline cursor-pointer self-start" aria-expanded="false" aria-controls="pin-row">Type room number and PIN instead</button>
+                  </div>
+                  <div id="pin-row" class="hidden grid-cols-1 sm:grid-cols-12 gap-sm items-end pt-sm border-t border-light-outline-variant">
+                    <label class="sm:col-span-4 flex flex-col gap-xs"><span class="font-body text-label-md text-light-on-surface">Room number</span><input id="room-input" type="text" maxlength="20" autocomplete="off" class="w-full px-lg py-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface placeholder:text-light-on-surface-variant font-mono text-mono-md focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none"></label>
+                    <label class="sm:col-span-4 flex flex-col gap-xs"><span class="font-body text-label-md text-light-on-surface">6-digit PIN</span><input id="pin-input" type="text" inputmode="numeric" maxlength="6" autocomplete="off" class="w-full px-lg py-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface placeholder:text-light-on-surface-variant font-mono text-mono-md focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none"></label>
+                    <button type="button" id="pin-btn" class="sm:col-span-4 px-lg py-sm rounded-md bg-light-primary text-light-on-primary hover:bg-light-tertiary font-body text-label-lg transition-colors duration-state-change ease-state-change cursor-pointer">Verify</button>
+                  </div>
+                </div>
+
+                <div id="panel-phone" class="hidden flex-col gap-md bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-lg">
+                  <div class="grid grid-cols-1 sm:grid-cols-12 gap-sm items-end">
+                    <label class="sm:col-span-8 flex flex-col gap-xs w-full">
+                      <span class="font-body text-label-md text-light-on-surface">Mobile phone number</span>
+                      <input id="phone-input" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="+1 (415) 555-0142" class="w-full px-lg py-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface placeholder:text-light-on-surface-variant font-mono text-mono-md focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none transition-colors duration-state-change ease-state-change cursor-pointer">
+                    </label>
+                    <button type="button" id="send-otp-btn" class="sm:col-span-4 px-lg py-sm rounded-md bg-light-secondary text-light-on-secondary hover:opacity-90 font-body text-label-lg transition-colors duration-state-change ease-state-change cursor-pointer">Send Code</button>
+                  </div>
+                  <div id="otp-row" class="hidden grid-cols-1 sm:grid-cols-12 gap-sm items-end pt-sm border-t border-light-outline-variant">
+                    <label class="sm:col-span-8 flex flex-col gap-xs w-full">
+                      <span class="font-body text-label-md text-light-on-surface">4-digit verification code</span>
+                      <input id="otp-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="4" placeholder="e.g. 4829" class="w-full px-lg py-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface placeholder:text-light-on-surface-variant font-mono text-mono-md focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+                    </label>
+                    <button type="button" id="verify-otp-btn" class="sm:col-span-4 px-lg py-sm rounded-md bg-light-primary text-light-on-primary hover:bg-light-tertiary font-body text-label-lg transition-colors duration-state-change ease-state-change cursor-pointer">Verify</button>
+                  </div>
+                </div>
+
+                <p id="verify-note" class="empty:hidden font-body text-body-md text-light-on-surface-variant" role="status"></p>
+                <p id="verify-error" class="empty:hidden font-body text-label-lg text-light-error" role="alert"></p>
+                <div id="demo-help" class="hidden flex-wrap items-center gap-sm font-body text-body-md text-light-on-surface-variant">
+                  <span>Demo:</span>
+                  <button type="button" id="demo-btn" class="font-body text-label-lg text-light-primary hover:underline cursor-pointer">Verify as the guest in room 412</button>
+                </div>
+              </div>
+
+              <fieldset class="flex flex-col gap-sm">
+                <legend class="font-body text-label-md text-light-on-surface mb-xs">2. What needs attention?</legend>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-sm" id="category-grid">
+                  <button type="button" data-category="Air conditioning" aria-pressed="true" class="category-btn flex items-center gap-sm px-md py-md rounded-md border border-light-primary bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container-low text-left transition-colors duration-state-change ease-state-change cursor-pointer">
+                    <span class="material-symbols-outlined text-[20px] shrink-0 text-light-primary" aria-hidden="true">ac_unit</span>
+                    <span class="font-body text-label-md">AC &amp; Heating</span>
+                  </button>
+                  <button type="button" data-category="Plumbing" aria-pressed="false" class="category-btn flex items-center gap-sm px-md py-md rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low text-left transition-colors duration-state-change ease-state-change cursor-pointer">
+                    <span class="material-symbols-outlined text-[20px] shrink-0 text-light-on-surface-variant" aria-hidden="true">water_drop</span>
+                    <span class="font-body text-label-md">Plumbing</span>
+                  </button>
+                  <button type="button" data-category="Key card &amp; room" aria-pressed="false" class="category-btn flex items-center gap-sm px-md py-md rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low text-left transition-colors duration-state-change ease-state-change cursor-pointer">
+                    <span class="material-symbols-outlined text-[20px] shrink-0 text-light-on-surface-variant" aria-hidden="true">key</span>
+                    <span class="font-body text-label-md">Locks &amp; Key</span>
+                  </button>
+                  <button type="button" data-category="Wi-Fi" aria-pressed="false" class="category-btn flex items-center gap-sm px-md py-md rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low text-left transition-colors duration-state-change ease-state-change cursor-pointer">
+                    <span class="material-symbols-outlined text-[20px] shrink-0 text-light-on-surface-variant" aria-hidden="true">wifi</span>
+                    <span class="font-body text-label-md">Wi-Fi &amp; TV</span>
+                  </button>
+                  <button type="button" data-category="Appliances" aria-pressed="false" class="category-btn flex items-center gap-sm px-md py-md rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low text-left transition-colors duration-state-change ease-state-change cursor-pointer">
+                    <span class="material-symbols-outlined text-[20px] shrink-0 text-light-on-surface-variant" aria-hidden="true">coffee_maker</span>
+                    <span class="font-body text-label-md">Appliances</span>
+                  </button>
+                  <button type="button" data-category="Room cleaning" aria-pressed="false" class="category-btn flex items-center gap-sm px-md py-md rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low text-left transition-colors duration-state-change ease-state-change cursor-pointer">
+                    <span class="material-symbols-outlined text-[20px] shrink-0 text-light-on-surface-variant" aria-hidden="true">bed</span>
+                    <span class="font-body text-label-md">Housekeeping</span>
+                  </button>
+                </div>
+              </fieldset>
+
+              <fieldset class="flex flex-col gap-sm">
+                <legend class="font-body text-label-md text-light-on-surface mb-xs">How urgent is this?</legend>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-sm" id="urgency-grid">
+                  <button type="button" data-urgency="routine" aria-pressed="false" class="urgency-btn flex flex-col items-start gap-xs px-md py-md rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change cursor-pointer">
+                    <span class="font-body text-label-md">Routine</span>
+                    <span class="font-body text-label-sm text-light-on-surface-variant">Whenever convenient</span>
+                  </button>
+                  <button type="button" data-urgency="soon" aria-pressed="true" class="urgency-btn flex flex-col items-start gap-xs px-md py-md rounded-md border border-light-primary bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change cursor-pointer">
+                    <span class="font-body text-label-md">Soon</span>
+                    <span class="font-body text-label-sm text-light-on-surface-variant">Today if possible</span>
+                  </button>
+                  <button type="button" data-urgency="urgent" aria-pressed="false" class="urgency-btn flex flex-col items-start gap-xs px-md py-md rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change cursor-pointer">
+                    <span class="font-body text-label-md">Urgent</span>
+                    <span class="font-body text-label-sm text-light-on-surface-variant">Needs immediate help</span>
+                  </button>
+                </div>
+              </fieldset>
+
+              <label class="flex flex-col gap-xs w-full">
+                <span class="font-body text-label-md text-light-on-surface">Tell us what happened *</span>
+                <textarea id="issue-description" rows="3" required maxlength="2000" placeholder="e.g. The bedroom thermostat is set to 68°F, but the AC is blowing warm air." class="w-full px-lg py-md rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface placeholder:text-light-on-surface-variant font-body text-body-md focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none transition-colors duration-state-change ease-state-change"></textarea>
+              </label>
+
+              <p id="form-error" class="empty:hidden font-body text-label-lg text-light-error" role="alert"></p>
+
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-lg pt-sm border-t border-light-outline-variant">
+                <label class="inline-flex items-center gap-sm cursor-pointer">
+                  <input id="entry-permission" type="checkbox" class="w-4 h-4 rounded-xs border-light-outline-variant text-light-primary focus:ring-light-primary">
+                  <span class="font-body text-body-md text-light-on-surface">Staff may enter if I’m out</span>
+                </label>
+                <button type="submit" id="submit-btn" class="inline-flex items-center justify-center gap-sm px-2xl py-md rounded-md bg-light-primary text-light-on-primary hover:bg-light-tertiary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary active:scale-[0.99] disabled:opacity-60 transition-colors duration-state-change ease-state-change cursor-pointer">
+                  <span class="font-body text-label-lg">Send Request</span>
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div id="confirmation-card" class="hidden bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-xl lg:p-2xl shadow-sm flex-col gap-xl">
+            <div class="flex items-start gap-md">
+              <div class="w-12 h-12 rounded-full bg-success-container text-on-success-container flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-[24px]" aria-hidden="true">check_circle</span></div>
+              <div class="flex flex-col gap-xs">
+                <span class="font-mono text-mono-md text-light-primary tabular-nums" id="confirm-ticket-id"></span>
+                <h2 class="font-headline text-headline-md text-light-on-surface" tabindex="-1" id="confirm-title">Request received by our team</h2>
+                <p class="font-body text-body-md text-light-on-surface-variant">We’ve logged your request (<strong id="confirm-unit" class="text-light-on-surface"></strong>). A team member will follow up shortly.</p>
+              </div>
+            </div>
+            <div class="bg-light-surface-container-low rounded-md p-lg border border-light-outline-variant grid grid-cols-1 sm:grid-cols-3 gap-md">
+              <div class="flex flex-col gap-xs">
+                <span class="font-body text-label-sm text-light-on-surface-variant">Category</span>
+                <span class="font-body text-label-lg text-light-on-surface" id="confirm-category"></span>
+              </div>
+              <div class="flex flex-col gap-xs">
+                <span class="font-body text-label-sm text-light-on-surface-variant">Priority</span>
+                <span class="font-body text-label-lg text-light-on-surface" id="confirm-urgency"></span>
+              </div>
+              <div class="flex flex-col gap-xs">
+                <span class="font-body text-label-sm text-light-on-surface-variant">Entry preference</span>
+                <span class="font-body text-label-lg text-light-on-surface" id="confirm-entry"></span>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-md pt-sm border-t border-light-outline-variant">
+              <button id="new-request-btn" type="button" class="inline-flex items-center justify-center gap-sm px-xl py-md rounded-md bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low font-body text-label-lg transition-colors duration-state-change ease-state-change cursor-pointer">Report Another Issue</button>
+              <button id="chat-btn" type="button" class="inline-flex items-center gap-sm px-xl py-md rounded-md bg-light-primary text-light-on-primary hover:bg-light-tertiary font-body text-label-lg transition-colors duration-state-change ease-state-change cursor-pointer"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">chat_bubble</span>Message the team</button>
+            </div>
+          </div>
+
+          <div id="requests-card" class="hidden bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-xl shadow-sm flex-col gap-md">
+            <h2 class="font-headline text-headline-md text-light-on-surface">Your requests</h2>
+            <ul id="request-list" class="flex flex-col gap-sm"></ul>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="chat" aria-labelledby="chat-title" class="w-[min(560px,100vw)] max-w-full h-[min(680px,100dvh)] max-h-full p-0 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface shadow-sm backdrop:bg-black/40 open:flex flex-col">
+    <header class="flex items-start justify-between gap-md p-lg border-b border-light-outline-variant">
+      <div class="flex flex-col gap-xs min-w-0">
+        <span id="chat-code" class="font-mono text-mono-sm text-light-primary"></span>
+        <h2 id="chat-title" class="font-body text-title-lg truncate"></h2>
+        <span id="chat-status" class="font-body text-body-md text-light-on-surface-variant"></span>
+      </div>
+      <button type="button" id="chat-close" aria-label="Close" class="shrink-0 w-9 h-9 rounded-full hover:bg-light-surface-container inline-flex items-center justify-center cursor-pointer"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span></button>
+    </header>
+    <div id="chat-thread" class="flex-1 overflow-y-auto p-lg flex flex-col gap-sm bg-light-surface-container-low" tabindex="0" aria-label="Messages"></div>
+    <div id="chat-foot" class="p-lg border-t border-light-outline-variant flex flex-col gap-md"></div>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" class="fixed inset-auto bottom-6 left-1/2 -translate-x-1/2 m-0 max-w-[calc(100vw-24px)] border-0 rounded-md bg-light-inverse-surface text-light-inverse-on-surface px-lg py-md font-body text-body-md shadow-sm [&_button]:ml-lg [&_button]:font-semibold [&_button]:text-light-inverse-primary [&_button]:cursor-pointer"></div>
+  <noscript>This page needs JavaScript.</noscript>
+  <script type="module" src="guest.js"></script>
 </body>
 </html>

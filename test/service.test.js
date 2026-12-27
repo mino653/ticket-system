@@ -211,3 +211,70 @@ test('behind a proxy, a faked address does not get more password tries', async (
   assert.equal((await from('9.9.9.9, 1.2.3.4', { 'X-Real-IP': '8.8.8.8' })).status, 429);
   assert.equal((await from('5.6.7.8')).status, 401); // someone else is not locked out
 });
+
+test('a phone code signs the guest in once, and guessing is limited', async () => {
+  const { svc, u, pass } = await hotel();
+  const stay = await svc.checkIn(u.gre, { room: '101', guest_name: 'Asha', phone: '+91 98765-43210' });
+  await assert.rejects(svc.checkIn(u.gre, { room: '102', guest_name: 'B', phone: '12' }), status(400));
+  assert.equal((await svc.guestCode({ phone: '1234567890' })).code, null); // not on any booking
+  const { code } = await svc.guestCode({ phone: '98765 43210' }); // typed without the country code
+  assert.match(code, /^\d{4}$/);
+  const wrong = code === '0000' ? '1111' : '0000';
+  await assert.rejects(svc.guestLogin({ phone: '9876543210', code: wrong }, 'a'), status(401));
+  const { token } = await svc.guestLogin({ phone: '+919876543210', code }, 'a');
+  assert.equal((await svc.whoami(token)).stay_id, stay.id);
+  await assert.rejects(svc.guestLogin({ phone: '9876543210', code }, 'a'), status(401)); // used up
+  const second = (await svc.guestCode({ phone: '9876543210' })).code;
+  pass(11); await assert.rejects(svc.guestLogin({ phone: '9876543210', code: second }, 'b'), status(401)); // ran out
+  // Ten wrong tries in an hour, from anywhere, and the number is locked for a while.
+  const results = [];
+  for (let i = 0; i < 12; i++) await svc.guestLogin({ phone: '9876543210', code: 'xxxx' }, `ip${i}`).catch((e) => results.push(e.status));
+  assert.equal(results.at(-1), 429);
+  pass(61);
+  await svc.guestCode({ phone: '9876543210' }); await svc.guestCode({ phone: '9876543210' }); await svc.guestCode({ phone: '9876543210' });
+  await assert.rejects(svc.guestCode({ phone: '9876543210' }), status(429)); // no flood of text messages
+  pass(16);
+  const last = (await svc.guestCode({ phone: '9876543210' })).code;
+  await svc.stayAction(u.gre, stay.id, { action: 'checkout' });
+  await assert.rejects(svc.guestLogin({ phone: '9876543210', code: last }, 'c'), status(401));
+});
+
+test('urgency and entry permission from the guest page reach staff', async () => {
+  const { svc, u, cat, stay } = await hotel(), g = await stay('101'), vip = await stay('102', true);
+  const make = async (who, urgency, entry_ok) => svc.detail(u.gre, (await svc.create(who, { category_id: cat('Appliances'), urgency, entry_ok })).id);
+  assert.deepEqual([(await make(g, 'routine')).priority, (await make(g, 'soon')).priority, (await make(g, 'urgent')).priority], ['low', 'normal', 'urgent']);
+  assert.deepEqual([(await make(vip, 'routine')).priority, (await make(vip, 'soon')).priority, (await make(vip, 'urgent')).priority], ['normal', 'high', 'urgent']);
+  assert.deepEqual([(await make(g, 'soon', true)).entry_ok, (await make(g, 'soon', false)).entry_ok, (await make(g, 'soon')).entry_ok], [true, false, null]);
+  await assert.rejects(svc.create(g, { category_id: cat('Appliances'), urgency: 'yesterday' }), status(400));
+});
+
+test('a database from the earlier version is brought up to date', async () => {
+  const db = await setup(await open());
+  await db.exec('ALTER TABLE stays DROP COLUMN phone'); await db.exec('ALTER TABLE tickets DROP COLUMN entry_ok');
+  await db.exec("DELETE FROM categories WHERE name = 'Appliances'"); await db.exec('DROP TABLE login_codes');
+  await setup(db); await setup(db);
+  await db.all('SELECT phone FROM stays'); await db.all('SELECT entry_ok FROM tickets'); await db.all('SELECT * FROM login_codes');
+  assert.equal((await db.all("SELECT id FROM categories WHERE name = 'Appliances'")).length, 1);
+});
+
+test('codes are sent by text only when a sender is set up, without saying who is staying', async () => {
+  const { db, svc, u } = await hotel();
+  await svc.checkIn(u.gre, { room: '101', guest_name: 'Asha', phone: '9876543210' });
+  const sent = [];
+  for (const sms of [null, async (to, message) => { sent.push({ to, message }); }]) {
+    const app = createApp(svc, { sms, healthy: () => db.get('SELECT 1 AS ok') }).listen(0);
+    await new Promise((r) => app.once('listening', r));
+    const post = async (path, body) => { const res = await fetch(`http://127.0.0.1:${app.address().port}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return { status: res.status, data: await res.json(), cookie: res.headers.get('set-cookie') }; };
+    try {
+      const known = await post('/api/guest/code', { phone: '9876543210' });
+      if (!sms) { assert.equal(known.status, 503); continue; }
+      const unknown = await post('/api/guest/code', { phone: '9000000000' });
+      assert.deepEqual([known.status, known.data], [unknown.status, unknown.data]); // the code is never in the answer
+      assert.deepEqual(known.data, {});
+      assert.equal(sent.length, 1); assert.equal(sent[0].to, '9876543210');
+      const login = await post('/api/guest/login', { phone: '9876543210', code: sent[0].message.match(/\d{4}/)[0] });
+      assert.equal(login.status, 200); assert.match(login.cookie, /^sid=.+HttpOnly/);
+      assert.equal((await post('/api/staff/code', { phone: '9876543210' })).status, 401);
+    } finally { app.close(); app.closeAllConnections(); }
+  }
+});

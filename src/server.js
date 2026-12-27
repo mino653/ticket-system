@@ -7,12 +7,22 @@ import { createService, AppError } from './service.js';
 import { createRoutes } from './routes.js';
 
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', woff2: 'font/woff2' };
-const FILES = ['style.css', 'icon.svg', 'fonts/figtree.woff2', 'app.js', 'ui.js', 'icons.js', 'staff.js', 'guest.js', 'qr.js'];
+const FONTS = ['figtree', 'symbols', ...['outfit', 'playfair', 'redhatmono'].flatMap((f) => [`${f}-latin`, `${f}-latin-ext`])];
+const FILES = ['style.css', 'guest.css', 'icon.svg', 'app.js', 'ui.js', 'icons.js', 'staff.js', 'guest.js', 'qr.js', 'jsqr.js', ...FONTS.map((f) => `fonts/${f}.woff2`)];
 
-export function createApp(svc, { demo = null, trustProxy = false, healthy = async () => {} } = {}) {
+// Sign-in codes by text: set SMS_WEBHOOK_URL to a service that accepts {"to": "...", "message": "..."} and sends the text.
+function textMessages() {
+  const { SMS_WEBHOOK_URL: url, SMS_WEBHOOK_TOKEN: token } = process.env;
+  return url && (async (to, message) => {
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) }, body: JSON.stringify({ to, message }), signal: AbortSignal.timeout(10e3) });
+    if (!res.ok) throw new Error(`the text message service answered ${res.status}`);
+  });
+}
+
+export function createApp(svc, { demo = null, trustProxy = false, healthy = async () => {}, sms = textMessages() } = {}) {
   const file = (name) => ({ type: TYPES[name.split('.').pop()], body: readFileSync(new URL(`../public/${name}`, import.meta.url)) });
   const pages = { '/guest': file('guest.html'), '/staff': file('staff.html'), ...Object.fromEntries(FILES.map((f) => [`/${f}`, file(f)])) };
-  const route = createRoutes(svc);
+  const route = createRoutes(svc, { sms });
 
   async function readJson(req) {
     // Requiring JSON means another site can't post a form here with someone's sign-in.

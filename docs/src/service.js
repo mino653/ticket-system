@@ -10,6 +10,11 @@ export const ESCALATION = [
   { at: 1.5, to: ['hod', 'grm'], text: 'is very late' },
 ];
 export const AUTO_CLOSE_MS = 24 * 3600e3;
+// What a guest picks on their page, and the priority it gives the ticket.
+const URGENCY = { routine: 'low', soon: 'normal', urgent: 'urgent' };
+const CODE_MS = 10 * 60e3;
+// The last ten digits, so a number matches with or without the country code.
+const phoneKey = (v) => { const d = typeof v === 'string' ? v.replace(/\D/g, '') : ''; return d.length >= 7 && d.length <= 15 ? d.slice(-10) : null; };
 const MIN = 60e3;
 const LIVE = "('open','acknowledged','in_progress','on_hold')";
 const ROLES = ['grm', 'gre', 'hod', 'staff'];
@@ -36,7 +41,7 @@ export const usedMs = (t, now) => t.used_ms + (t.clock_since == null ? 0 : Math.
 // Reads run directly on the database. Everything that writes runs in one transaction, so a ticket,
 // its history and its alerts are saved together or not at all.
 const READS = ['whoami', 'list', 'detail', 'photo', 'meta', 'alerts', 'report', 'reportCsv', 'stays', 'users', 'settings', 'hasUsers'];
-const WRITES = ['staffLogin', 'guestLogin', 'logout', 'create', 'act', 'sweep', 'readAlerts', 'checkIn', 'stayAction', 'addUser', 'insertUser', 'userAction', 'changePassword', 'saveCategory', 'saveSettings'];
+const WRITES = ['staffLogin', 'guestLogin', 'guestCode', 'logout', 'create', 'act', 'sweep', 'readAlerts', 'checkIn', 'stayAction', 'addUser', 'insertUser', 'userAction', 'changePassword', 'saveCategory', 'saveSettings'];
 
 export function createService(db, { now = Date.now } = {}) {
   const attempts = new Map(), svc = {}, reads = rules(db, now, attempts);
@@ -77,11 +82,15 @@ function rules(q, now, attempts) {
   // ---- Sign-in -------------------------------------------------------------
   // Limits guessing: 5 tries per person and address, and 60 per person from anywhere, in 15 minutes.
   // Each try is counted before it is checked, so sending many at once doesn't get around the limit.
-  async function guard(who, ip, check) {
-    const limits = [[`${who}|${ip}`, 5], [who, 60]].map(([key, max]) => { let a = attempts.get(key); if (!a || now() >= a.until) attempts.set(key, a = { count: 0, until: now() + 15 * MIN }); return { key, a, max }; });
-    if (limits.some((l) => l.a.count >= l.max)) fail(429, 'Too many attempts. Try again in 15 minutes.');
+  function count(list, windowMs) {
+    const limits = list.map(([key, max]) => { let a = attempts.get(key); if (!a || now() >= a.until) attempts.set(key, a = { count: 0, until: now() + windowMs }); return { key, a, max }; });
+    if (limits.some((l) => l.a.count >= l.max)) fail(429, `Too many attempts. Try again in ${windowMs / MIN} minutes.`);
     for (const l of limits) l.a.count++;
     if (attempts.size > 5000) for (const [k, v] of attempts) if (now() >= v.until) attempts.delete(k);
+    return limits;
+  }
+  async function guard(who, ip, check, { total = 60, windowMs = 15 * MIN } = {}) {
+    const limits = count([[`${who}|${ip}`, 5], [who, total]], windowMs);
     const ok = await check();
     if (ok) for (const l of limits) attempts.delete(l.key);
     return ok;
@@ -101,7 +110,29 @@ function rules(q, now, attempts) {
     if (!u) fail(401, 'Email or password is incorrect.');
     return await openSession('staff', u.id, 12);
   }
-  async function guestLogin({ room, pin }, ip = '') {
+  // Makes a 4-digit code for the phone given at check-in. Sending it is up to the caller.
+  async function guestCode({ phone }, ip = '') {
+    const key = phoneKey(phone) ?? fail(400, 'Enter your mobile number.');
+    count([[`send|${key}`, 3]], 15 * MIN); count([[`send-from|${ip}`, 10]], 15 * MIN);
+    const stay = await get('SELECT id FROM stays WHERE phone = ? AND checked_out_at IS NULL ORDER BY id DESC LIMIT 1', key);
+    await run('DELETE FROM login_codes WHERE phone = ? OR expires_at <= ?', key, now());
+    if (!stay) return { phone: key, code: null };
+    const code = String(randomInt(0, 1e4)).padStart(4, '0');
+    await run('INSERT INTO login_codes (phone, stay_id, code, expires_at) VALUES (?,?,?,?)', key, stay.id, hashSecret(code), now() + CODE_MS);
+    return { phone: key, code };
+  }
+  async function guestLogin({ room, pin, phone, code }, ip = '') {
+    if (phone != null) {
+      const key = phoneKey(phone) ?? fail(400, 'Enter your mobile number.'), typed = text(code, 'The code', 10);
+      // Four digits are easy to guess, so only a few tries are allowed.
+      const row = await guard(`p|${key}`, ip, async () => {
+        const c = await get('SELECT c.stay_id, c.code FROM login_codes c JOIN stays s ON s.id = c.stay_id AND s.checked_out_at IS NULL WHERE c.phone = ? AND c.expires_at > ?', key, now());
+        return checkSecret(typed, c?.code ?? DUMMY) && c;
+      }, { total: 10, windowMs: 60 * MIN });
+      if (!row) fail(401, 'That code is not right or has run out. Send a new one.');
+      await run('DELETE FROM login_codes WHERE phone = ?', key); // each code works once
+      return await openSession('guest', row.stay_id, 24 * 14);
+    }
     room = text(room, 'Room number', 20).toUpperCase(); pin = text(pin, 'PIN', 20);
     const s = await guard(`g|${room}`, ip, async () => {
       const row = await get('SELECT * FROM stays WHERE room = ? AND checked_out_at IS NULL', room);
@@ -173,7 +204,7 @@ function rules(q, now, attempts) {
     const n = now(), used = usedMs(t, n);
     const v = {
       id: t.id, code: code(t), kind: t.kind, title: t.title, details: t.details, location: t.location, category: t.category, icon: t.icon, messages: t.messages, last_from: t.last_from, last_message: t.last_message, last_at: t.last_at,
-      dept: t.dept, status: t.status, created_at: t.created_at, resolved_at: t.resolved_at, closed_at: t.closed_at, rating: t.rating,
+      dept: t.dept, status: t.status, entry_ok: t.entry_ok == null ? null : !!t.entry_ok, created_at: t.created_at, resolved_at: t.resolved_at, closed_at: t.closed_at, rating: t.rating,
       due_at: t.clock_since == null ? null : t.clock_since + t.resolve_ms - t.used_ms, breached: used > t.resolve_ms,
     };
     if (me.kind === 'guest') return v;
@@ -251,12 +282,16 @@ function rules(q, now, attempts) {
       location = `Room ${stay.room}`;
     } else location = text(b.location, 'Location', 80);
     let priority = (me.kind === 'staff' && b.priority) || (stay?.vip ? 'high' : 'normal');
+    if (me.kind === 'guest' && b.urgency != null) {
+      if (!Object.hasOwn(URGENCY, b.urgency)) fail(400, 'Choose how urgent this is.');
+      priority = stay.vip && b.urgency === 'soon' ? 'high' : stay.vip && b.urgency === 'routine' ? 'normal' : URGENCY[b.urgency];
+    }
     if (!Object.hasOwn(PRIORITY_FACTOR, priority)) fail(400, 'Choose a priority.');
     const { respond_ms, resolve_ms } = tat(cat, priority), n = now();
     const title = text(b.title, 'Summary', 120, me.kind === 'staff') || cat.name;
-    const id = (await run(`INSERT INTO tickets (kind, title, details, location, category_id, dept_id, priority, status, stay_id, requester_id, created_at, respond_ms, resolve_ms, clock_since)
-      VALUES (?,?,?,?,?,?,?,'open',?,?,?,?,?,?)`, kind, title, text(b.details, 'Details', 2000, false), location, cat.id, cat.dept_id, priority,
-      stay?.id ?? null, me.kind === 'staff' ? me.id : null, n, respond_ms, resolve_ms, n)).id;
+    const id = (await run(`INSERT INTO tickets (kind, title, details, location, category_id, dept_id, priority, status, stay_id, requester_id, created_at, respond_ms, resolve_ms, clock_since, entry_ok)
+      VALUES (?,?,?,?,?,?,?,'open',?,?,?,?,?,?,?)`, kind, title, text(b.details, 'Details', 2000, false), location, cat.id, cat.dept_id, priority,
+      stay?.id ?? null, me.kind === 'staff' ? me.id : null, n, respond_ms, resolve_ms, n, typeof b.entry_ok === 'boolean' ? Number(b.entry_ok) : null)).id;
     const t = await get('SELECT * FROM tickets WHERE id = ?', id);
     await log(t, me, 'created', me.kind === 'guest' ? 'Request received' : kind === 'guest' ? 'Request logged for the guest' : 'Ticket created', true, photoOf(b.photo));
     if (b.assignee_id) {
@@ -423,12 +458,13 @@ function rules(q, now, attempts) {
 
   // ---- Stays, team and TAT policy ------------------------------------------
   const newPin = () => String(randomInt(0, 1e6)).padStart(6, '0');
-  const stays = async (me) => { need(me, 'gre', 'grm'); return (await all(`SELECT s.id, s.room, s.guest_name, s.vip, s.checked_in_at, (SELECT count(*) FROM tickets t WHERE t.stay_id = s.id AND t.status IN ${LIVE}) AS open_tickets FROM stays s WHERE checked_out_at IS NULL`)).sort((a, b) => a.room.localeCompare(b.room, 'en', { numeric: true })); };
+  const stays = async (me) => { need(me, 'gre', 'grm'); return (await all(`SELECT s.id, s.room, s.guest_name, s.vip, s.phone, s.checked_in_at, (SELECT count(*) FROM tickets t WHERE t.stay_id = s.id AND t.status IN ${LIVE}) AS open_tickets FROM stays s WHERE checked_out_at IS NULL`)).sort((a, b) => a.room.localeCompare(b.room, 'en', { numeric: true })); };
   async function checkIn(me, b) {
     need(me, 'gre', 'grm');
     const room = text(b.room, 'Room number', 20).toUpperCase(), name = text(b.guest_name, 'Guest name', 100), pin = newPin();
+    const phone = text(b.phone, 'Mobile number', 30, false) ? phoneKey(b.phone) ?? fail(400, 'Enter a full mobile number, or leave it empty.') : null;
     if (await get('SELECT 1 FROM stays WHERE room = ? AND checked_out_at IS NULL', room)) fail(409, `Room ${room} is occupied. Check out the current guest first.`);
-    const id = (await unique(run('INSERT INTO stays (room, guest_name, vip, pin, checked_in_at) VALUES (?,?,?,?,?)', room, name, b.vip ? 1 : 0, hashSecret(pin), now()), `Room ${room} is occupied. Check out the current guest first.`)).id;
+    const id = (await unique(run('INSERT INTO stays (room, guest_name, vip, pin, checked_in_at, phone) VALUES (?,?,?,?,?,?)', room, name, b.vip ? 1 : 0, hashSecret(pin), now(), phone), `Room ${room} is occupied. Check out the current guest first.`)).id;
     return { id, room, pin, guest_name: name };
   }
   async function stayAction(me, id, b) {
@@ -436,6 +472,7 @@ function rules(q, now, attempts) {
     const s = await get('SELECT * FROM stays WHERE id = ? AND checked_out_at IS NULL', Number(id) || 0) ?? fail(404, 'This guest is no longer checked in.');
     if (b.action !== 'pin' && b.action !== 'checkout') fail(400, 'Unknown action.');
     await run("DELETE FROM sessions WHERE kind = 'guest' AND subject_id = ?", s.id);
+    await run('DELETE FROM login_codes WHERE stay_id = ?', s.id);
     if (b.action === 'checkout') { await run('UPDATE stays SET checked_out_at = ? WHERE id = ?', now(), s.id); return {}; }
     const pin = newPin(); await run('UPDATE stays SET pin = ? WHERE id = ?', hashSecret(pin), s.id); return { room: s.room, pin, guest_name: s.guest_name };
   }
@@ -492,5 +529,5 @@ function rules(q, now, attempts) {
   }
   async function hasUsers() { return !!await get('SELECT 1 AS yes FROM users LIMIT 1'); }
 
-  return { staffLogin, guestLogin, whoami, logout, list, detail, photo, create, act, meta, sweep, alerts, readAlerts, report, reportCsv, stays, checkIn, stayAction, users, addUser, insertUser, userAction, changePassword, saveCategory, settings, saveSettings, hasUsers };
+  return { staffLogin, guestLogin, guestCode, whoami, logout, list, detail, photo, create, act, meta, sweep, alerts, readAlerts, report, reportCsv, stays, checkIn, stayAction, users, addUser, insertUser, userAction, changePassword, saveCategory, settings, saveSettings, hasUsers };
 }

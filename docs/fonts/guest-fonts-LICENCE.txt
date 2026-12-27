@@ -1,0 +1,4 @@
+Fonts used by the guest page, served from here so the page needs no other website.
+Outfit, Playfair and Red Hat Mono: SIL Open Font License 1.1.
+Material Symbols (only the icons the page uses): Apache License 2.0.
+All from https://fonts.google.com

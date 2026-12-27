@@ -172,7 +172,7 @@ async function fill() {
     edit('assign', 'Assigned to', [['', 'Nobody'], ...people(t.dept_id)], t.assignee_id ?? '', (v) => ({ action: 'assign', user_id: v ? Number(v) : null })),
     edit('priority', 'Priority', meta.priorities.map((p) => [p, cap(p)]), t.priority, (v) => ({ action: 'priority', priority: v })),
     edit('reroute', 'Request type', catOptions(t.kind), t.category_id, (v) => ({ action: 'reroute', category_id: Number(v) })), prop('Department', h('b', {}, t.dept)),
-    t.hold_reason && prop('Waiting for', h('b', {}, t.hold_reason)), t.rating && prop('Guest rating', h('b', { class: 'rating' }, icon('star'), `${t.rating} out of 5`)),
+    t.hold_reason && prop('Waiting for', h('b', {}, t.hold_reason)), t.entry_ok != null && prop('If guest is out', h('b', {}, t.entry_ok ? 'Staff may enter' : 'Knock or call first')), t.rating && prop('Guest rating', h('b', { class: 'rating' }, icon('star'), `${t.rating} out of 5`)),
     t.guest_name && h('section', {}, h('h3', {}, 'Guest'), h('div', { class: 'who' }, avatar(t.guest_name), h('div', {}, h('b', {}, t.guest_name), h('small', {}, t.location, t.vip && ', VIP'))),
       demoGuest(t) && h('button', { onclick: () => window.open(`${document.body.dataset.guest}?view=${demoGuest(t).room}&t=${t.id}`, '_blank', 'noopener') }, icon('arrow-up-right'), "Open this guest's screen"),
       tickets.filter((x) => x.stay_id === t.stay_id && x.id !== t.id).slice(0, 4).map((x) => h('button', { class: 'other', onclick: attempt(() => openTicket(x.id)) }, h('span', {}, x.title), pill(x.status)))),
@@ -213,21 +213,23 @@ async function roomsPage() {
   const rows = await api('stays'); main.className = 'plainpage';
   // A card the desk can print: scanning the code opens the guest page with the room filled in.
   const pin = (s) => {
-    const link = new URL(document.body.dataset.guest, location.href); link.hash = ''; link.search = `?room=${encodeURIComponent(s.room)}`;
+    const link = new URL(document.body.dataset.guest, location.href); link.search = ''; link.hash = '';
+    const printed = link.href; // what people can type
+    link.hash = new URLSearchParams({ room: s.room, pin: s.pin }).toString(); // scanning signs the guest in; the part after # is never sent to a server
     const qr = qrcode(0, 'M'); qr.addData(link.href); qr.make();
     const n = qr.getModuleCount(), NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), path = document.createElementNS(NS, 'path');
     let d = ''; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
     svg.setAttribute('viewBox', `-4 -4 ${n + 8} ${n + 8}`); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'QR code for the guest page'); path.setAttribute('d', d); svg.append(path);
-    modal(`Room ${s.room} is ready`, [h('div', { class: 'welcome' }, h('b', {}, ctx.hotel), h('p', {}, `Welcome, ${s.guest_name}`), h('p', {}, 'Scan to ask for anything you need'), svg, h('div', { class: 'codes' }, h('div', {}, 'Room', h('b', {}, s.room)), h('div', {}, 'PIN', h('b', { class: 'bigpin' }, s.pin))), h('small', {}, link.href)),
+    modal(`Room ${s.room} is ready`, [h('div', { class: 'welcome' }, h('b', {}, ctx.hotel), h('p', {}, `Welcome, ${s.guest_name}`), h('p', {}, 'Scan to report an issue'), svg, h('div', { class: 'codes' }, h('div', {}, 'Room', h('b', {}, s.room)), h('div', {}, 'PIN', h('b', { class: 'bigpin' }, s.pin))), h('small', {}, printed)),
       h('p', { class: 'intro' }, 'The PIN is shown only now. You can make a new one at any time.'), h('footer', {}, h('button', { onclick: () => print() }, icon('printer'), 'Print card'), h('button', { class: 'primary', onclick: closeModal }, 'Done'))]);
   };
-  const checkIn = () => ask('Check in a guest', [{ name: 'room', label: 'Room number', required: true, max: 20 }, { name: 'guest_name', label: 'Guest name', required: true, max: 100 }, { name: 'vip', label: 'VIP guest', type: 'checkbox' }], 'Check in', async (d) => { const s = await api('stays', d); await roomsPage(); pin(s); });
+  const checkIn = () => ask('Check in a guest', [{ name: 'room', label: 'Room number', required: true, max: 20 }, { name: 'guest_name', label: 'Guest name', required: true, max: 100 }, { name: 'phone', label: 'Mobile number (optional)', type: 'tel', max: 30, hint: 'Lets the guest sign in with a code.' }, { name: 'vip', label: 'VIP guest', type: 'checkbox' }], 'Check in', async (d) => { const s = await api('stays', d); await roomsPage(); pin(s); });
   put(main, bar('Rooms and guests', h('button', { onclick: checkIn }, icon('key-round'), h('span', {}, 'Check in'))), h('div', { class: 'page' }, rows.length ? h('div', { class: 'rooms' }, rows.map((s) => {
     const mine = tickets.filter((t) => t.stay_id === s.id);
     return h('article', { class: 'roomcard' }, h('header', {}, h('b', { class: 'no' }, s.room), s.vip === 1 && h('span', { class: 'flag vip' }, icon('crown'), 'VIP'), h('button', { class: 'ghost square', 'aria-label': `Options for room ${s.room}`, onclick: (e) => menu(e.currentTarget, [
       { label: 'Make a new PIN', icon: 'key-round', run: () => ask('Make a new PIN?', [], 'Make new PIN', async () => pin(await api(`stays/${s.id}`, { action: 'pin' })), { intro: 'The old PIN stops working and the guest has to sign in again.' }) },
       { label: 'Check out', icon: 'log-out', danger: true, run: () => ask(`Check out ${s.guest_name}?`, [], 'Check out', async () => { await api(`stays/${s.id}`, { action: 'checkout' }); closeModal(); await roomsPage(); }, { intro: s.open_tickets ? `They have ${s.open_tickets} open ticket${s.open_tickets > 1 ? 's' : ''}, which will stay with the departments.` : 'Their access ends straight away.' }) }]) }, icon('ellipsis'))),
-    h('p', {}, s.guest_name), h('div', { class: 'list' }, mine.slice(0, 3).map((t) => h('button', { class: 'other', onclick: attempt(() => openTicket(t.id)) }, h('span', {}, t.title), pill(t.status))), !mine.length && h('small', {}, 'No open tickets')), h('button', { class: 'ghost add', onclick: attempt(() => newTicket('guest', s.id)) }, icon('plus'), 'New ticket'));
+    h('p', {}, s.guest_name, s.phone && h('small', {}, ` · phone ends ${s.phone.slice(-4)}`)), h('div', { class: 'list' }, mine.slice(0, 3).map((t) => h('button', { class: 'other', onclick: attempt(() => openTicket(t.id)) }, h('span', {}, t.title), pill(t.status))), !mine.length && h('small', {}, 'No open tickets')), h('button', { class: 'ghost add', onclick: attempt(() => newTicket('guest', s.id)) }, icon('plus'), 'New ticket'));
   })) : h('div', { class: 'empty' }, icon('bed-double'), h('b', {}, 'No guests checked in'), h('button', { class: 'primary', onclick: checkIn }, 'Check in a guest'))));
 }
 

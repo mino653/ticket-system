@@ -6,7 +6,7 @@ There are two pages, each with its own sign-in:
 
 | Page | Address | Who | Sign-in |
 |---|---|---|---|
-| Guest | `/guest` | Guests in house | Room number and PIN, or the QR code on their welcome card |
+| Guest | `/guest` | Guests in house | QR code on their welcome card, a code sent to their phone, or room number and PIN |
 | Staff | `/staff` | Departments, guest relations (GRE) and managers (GRM) | Work email and password |
 
 **Try the demo** (made-up hotel, nothing is shared): [staff page](https://mino653.github.io/ticket-system/docs/staff.html) and [guest page](https://mino653.github.io/ticket-system/docs/guest.html). Open both in one browser and they talk to each other. The demo keeps its data in your browser, so don't use it for real guests.
@@ -97,12 +97,17 @@ The app creates its tables and the starting request types by itself. It runs on 
 | `TRUST_PROXY=1` | Set this when a proxy is in front, and only then |
 | `DB_SSL=1`, `DB_SSL_CA=file` | Encrypt the link to a database reached over the internet |
 | `DB_PRIVATE=1` | The database is on a private network, so the link is not encrypted |
+| `SMS_WEBHOOK_URL`, `SMS_WEBHOOK_TOKEN` | Sends sign-in codes by text: see below |
+
+### Sign-in codes by text message
+
+Guests can sign in with a 4-digit code sent to the mobile number given at check-in. Sending a text needs an SMS service, which normally charges per message, and none is included. Point `SMS_WEBHOOK_URL` at an address that accepts a `POST` of `{"to": "...", "message": "..."}` and sends it; `SMS_WEBHOOK_TOKEN` is sent as a `Bearer` token. `to` is the number as the guest typed it. Without this, the phone tab asks guests to use their QR card or PIN instead. The demo shows the code on screen.
 
 ## Who can do what
 
 | Role | Can |
 |---|---|
-| Guest | Ask for things, add photos, chat, rate, reopen. Sees only their own stay and never internal notes |
+| Guest | Report an issue, say how urgent it is and whether staff may enter, chat, rate, reopen. Sees only their own stay and never internal notes |
 | Staff | Work on tickets of their own department, raise internal tickets |
 | Head of department | Also assign, change priority and move tickets in their department, see its reports |
 | GRE | All guest tickets, check-in and check-out, guest reports |
@@ -112,7 +117,10 @@ Each request type has a time to accept and a time to finish. The clock stops whi
 
 ## Limits to know about
 
-- Alerts show inside the staff page while it is open. SMS, WhatsApp and email are not connected; `notify` in `src/service.js` is the one place to add them.
+- The guest page offers six of the request types (the names are in `public/guest.html`). Renaming one of them in **Request types** hides its button.
+- The guest page's front desk number and "15 mins" promise are fixed text in `public/guest.html`: change them to your own.
+- Guests can't attach photos on the new guest page.
+- Alerts show inside the staff page while it is open. SMS, WhatsApp and email are not connected for alerts; `notify` in `src/service.js` is the one place to add them.
 - Guests are checked in by hand. It is not linked to your property management system.
 - Run one copy of the app per hotel. Password-guess limits are counted in memory.
 
@@ -122,9 +130,10 @@ Each request type has a time to accept and a time to finish. The clock stops whi
 npm run demo         # made-up hotel at http://localhost:3000, no database needed
 npm test             # fast tests on in-memory SQLite
 TEST_MYSQL_URL='mysql://user:password@localhost:3306/mysql' npm run test:mysql   # the same tests on real MySQL
+npm run build:css    # rebuild the guest page's styles after changing its classes
 npm run build:pages  # rebuild docs/ (the online demo) after changing public/ or src/
 ```
 
 `src/service.js` holds the rules, `src/db.js` the tables, `src/routes.js` the API, `public/` the two pages, `deploy/` the server setup.
 
-Includes the Figtree font (OFL), Lucide icons (ISC), qrcode-generator (MIT) and, in the demo only, sql.js (MIT).
+Includes the Figtree, Outfit, Playfair and Red Hat Mono fonts (OFL), Material Symbols (Apache-2.0), Lucide icons (ISC), qrcode-generator (MIT), jsQR (Apache-2.0) and, in the demo only, sql.js (MIT). The guest page's styles are built with Tailwind CSS (MIT).

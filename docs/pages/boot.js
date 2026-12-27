@@ -15,7 +15,7 @@ const driver = {
 const db = sqliteAdapter(driver);
 
 // Saved in localStorage, so reloads keep your changes and the guest page and staff page see each other.
-const KEY = 'hotel-tickets-demo-4', DAY = 86400e3;
+const KEY = 'hotel-tickets-demo-5', DAY = 86400e3;
 const toText = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192)); return btoa(s); };
 const toBytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
@@ -60,4 +60,4 @@ window.fetch = async (input, options = {}) => {
     return reply(JSON.stringify({ error: e instanceof AppError ? e.message : 'Something went wrong. Start the demo again from the account menu.' }), e.status ?? 500, 'application/json');
   }
 };
-await import('../app.js');
+await import(PAGE === 'guest' ? '../guest.js' : '../app.js');

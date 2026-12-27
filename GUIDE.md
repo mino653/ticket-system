@@ -116,6 +116,7 @@ It tidies up after itself, but a cancelled test ticket, a checked-out test guest
 |---|---|---|
 | Staff | `POST /api/staff/login` | `{"email": "...", "password": "..."}` |
 | Guest | `POST /api/guest/login` | `{"room": "305", "pin": "123456"}` |
+| Guest, by phone | `POST /api/guest/code`, then `POST /api/guest/login` | `{"phone": "9876543210"}`, then `{"phone": "9876543210", "code": "1234"}` |
 | Either | `GET /api/staff/me` or `/api/guest/me` | nothing: tells you who is signed in |
 | Either | `POST /api/staff/logout` or `/api/guest/logout` | `{}` |
 
@@ -126,22 +127,24 @@ There is no public "Create account" button, on purpose: otherwise anyone could m
 | To create | Who can | Request | Send |
 |---|---|---|---|
 | A staff account | GRM | `POST /api/staff/users` | `{"name", "email", "password", "role", "dept_id"}` with role `gre`, `grm`, `hod` or `staff` |
-| A guest sign-in | GRE, GRM | `POST /api/staff/stays` | `{"room", "guest_name"}`; the answer holds the PIN |
+| A guest sign-in | GRE, GRM | `POST /api/staff/stays` | `{"room", "guest_name"}` and, if you like, `"phone"`; the answer holds the PIN |
 
 Department numbers come from `GET /api/staff/meta`.
+
+A code by phone is only sent if a text message service is connected: see the [README](README.md#sign-in-codes-by-text-message). The demo shows the code on screen instead.
 
 ### Chat
 
 | To do | Guest | Staff |
 |---|---|---|
-| Start a conversation | `POST /api/guest/tickets` with `{"category_id", "details"}` | `POST /api/staff/tickets` |
+| Start a conversation | `POST /api/guest/tickets` with `{"category_id", "details"}`, and if you like `"urgency"` (`routine`, `soon`, `urgent`) and `"entry_ok"` (`true`, `false`) | `POST /api/staff/tickets` |
 | List conversations | `GET /api/guest/tickets` | `GET /api/staff/tickets` |
 | Read one | `GET /api/guest/tickets/5` | `GET /api/staff/tickets/5` |
 | Send a message | `POST /api/guest/tickets/5` with `{"action": "comment", "note": "Hello"}` | the same on `/api/staff/`, adding `"to_guest": true` |
 
 Without `"to_guest": true`, a staff message is an internal note the guest never sees.
 
-**How messages arrive:** the server saves each message in the database, and the other side's page asks for news every 5 seconds. There is no WhatsApp, SMS or other outside service.
+**How messages arrive:** the server saves each message in the database, and the other side's page asks for news every 5 seconds. Messages don't go through WhatsApp, SMS or any other outside service.
 
 ### From a web page
 
@@ -165,8 +168,9 @@ await send('/api/guest/tickets/5', { action: 'comment', note: 'Hello' });
 | Login | `src/service.js` | `staffLogin`, `guestLogin` |
 | Sign-up | `src/service.js` | `insertUser`, `checkIn` |
 | Chat | `src/service.js` | `case 'comment'` |
-| Login screen | `public/app.js` | `function login` |
-| Chat boxes | `public/guest.js`, `public/staff.js` | `function composer` |
+| Staff login screen | `public/app.js` | `function login` |
+| Guest page | `public/guest.html`, `public/guest.js` | `Verifying the stay`, `send`, `fillChat` |
+| Staff chat box | `public/staff.js` | `function composer` |
 | Database tables | `src/db.js` | |
 
 ## Putting it on the internet

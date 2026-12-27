@@ -10,11 +10,17 @@
   "scripts": {
     "start": "node src/server.js",
     "demo": "node --disable-warning=ExperimentalWarning src/demo.js",
+    "build:css": "tailwindcss -c tailwind.config.js -i styles/guest.css -o public/guest.css --minify",
     "build:pages": "node scripts/build-pages.js",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js",
     "test:mysql": "node --test test/*.test.js"
   },
   "dependencies": {
     "mysql2": "^3.27.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/container-queries": "^0.1.1",
+    "@tailwindcss/forms": "^0.5.11",
+    "tailwindcss": "^3.4.19"
   }
 }

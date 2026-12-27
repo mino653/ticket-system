@@ -12,8 +12,10 @@ const TABLES = [
     FOREIGN KEY (dept_id) REFERENCES departments(id)`],
   // active_room is only filled while the guest is in house, so the database itself refuses two guests in one room.
   ['stays', `id ID, room VARCHAR(20) NOT NULL, guest_name VARCHAR(100) NOT NULL, vip TINYINT NOT NULL DEFAULT 0, pin VARCHAR(200) NOT NULL,
-    checked_in_at BIGINT NOT NULL, checked_out_at BIGINT,
+    checked_in_at BIGINT NOT NULL, checked_out_at BIGINT, phone VARCHAR(20),
     active_room VARCHAR(20) GENERATED ALWAYS AS (CASE WHEN checked_out_at IS NULL THEN room END) STORED UNIQUE`],
+  // A code sent to a guest's phone, to sign in without a PIN.
+  ['login_codes', `phone VARCHAR(20) PRIMARY KEY, stay_id INT NOT NULL, code VARCHAR(200) NOT NULL, expires_at BIGINT NOT NULL`],
   ['sessions', `token_hash CHAR(64) PRIMARY KEY, kind VARCHAR(10) NOT NULL, subject_id INT NOT NULL, expires_at BIGINT NOT NULL`, ['expires_at', 'subject_id']],
   ['tickets', `id ID, kind VARCHAR(10) NOT NULL CHECK (kind IN ('guest','internal')), title VARCHAR(120) NOT NULL, details TEXT NOT NULL,
     location VARCHAR(80) NOT NULL, category_id INT NOT NULL, dept_id INT NOT NULL, priority VARCHAR(10) NOT NULL, status VARCHAR(20) NOT NULL,
@@ -22,7 +24,7 @@ const TABLES = [
     resolve_ms BIGINT NOT NULL, used_ms BIGINT NOT NULL DEFAULT 0, clock_since BIGINT,
     held_ms BIGINT NOT NULL DEFAULT 0, held_since BIGINT, hold_reason VARCHAR(80),
     tat_level TINYINT NOT NULL DEFAULT 0, escalated TINYINT NOT NULL DEFAULT 0, reopened INT NOT NULL DEFAULT 0,
-    resolved_at BIGINT, closed_at BIGINT, rating TINYINT,
+    resolved_at BIGINT, closed_at BIGINT, rating TINYINT, entry_ok TINYINT,
     FOREIGN KEY (category_id) REFERENCES categories(id), FOREIGN KEY (dept_id) REFERENCES departments(id), FOREIGN KEY (stay_id) REFERENCES stays(id),
     FOREIGN KEY (requester_id) REFERENCES users(id), FOREIGN KEY (assignee_id) REFERENCES users(id)`, ['status', 'created_at']],
   ['events', `id ID, ticket_id INT NOT NULL, at BIGINT NOT NULL, actor VARCHAR(100) NOT NULL, actor_kind VARCHAR(10) NOT NULL, type VARCHAR(20) NOT NULL,
@@ -47,7 +49,8 @@ const CATALOGUE = {
     ['Air conditioning', 'both', 10, 45, 'air-vent', 'Not cooling|Too cold|Noisy|Leaking water|Remote not working'],
     ['Plumbing', 'both', 10, 60, 'droplets', 'No hot water|Blocked drain|Leaking tap|Toilet problem|Low pressure'],
     ['Lights & TV', 'both', 10, 45, 'lamp', 'Light not working|TV not working|No power|Socket problem'],
-    ['Equipment repair', 'internal', 30, 480, 'wrench', 'Lift|Kitchen equipment|Furniture|Door']],
+    ['Equipment repair', 'internal', 30, 480, 'wrench', 'Lift|Kitchen equipment|Furniture|Door'],
+    ['Appliances', 'both', 15, 90, 'wrench', 'Fridge|Kettle|Coffee maker|Microwave|Washing machine']],
   'Food & Beverage': [
     ['Room service', 'guest', 5, 40, 'utensils', 'Breakfast|Lunch or dinner|Tea or coffee|Cutlery|Collect the tray'],
     ['Minibar', 'both', 10, 30, 'refrigerator', 'Refill|Question about a charge'],
@@ -65,6 +68,9 @@ const CATALOGUE = {
     ['Lost & found', 'both', 15, 240, 'search', 'Lost in my room|Lost in the hotel|Found an item']],
 };
 
+// Columns that were added later, for databases made by an earlier version.
+const ADDED = [['stays', 'phone', 'VARCHAR(20)'], ['tickets', 'entry_ok', 'TINYINT']];
+
 // Creates whatever is missing. Safe to run on every start.
 export async function setup(db) {
   const my = db.dialect === 'mysql';
@@ -73,9 +79,20 @@ export async function setup(db) {
     const inline = my ? indexes.map((c) => `, INDEX (${c})`).join('') : '';
     await db.exec(`CREATE TABLE IF NOT EXISTS ${name} (${columns.replace('id ID', `id ${id}`)}${inline})${my ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci' : ''}`);
   }
+  for (const [table, column, type] of ADDED) {
+    try { await db.all(`SELECT ${column} FROM ${table} LIMIT 0`); } catch { await db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`); }
+  }
   if (!my) for (const [table, column] of [['tickets', 'status'], ['tickets', 'created_at'], ['events', 'ticket_id'], ['notifications', 'user_id']]) await db.exec(`CREATE INDEX IF NOT EXISTS ${table}_${column} ON ${table}(${column})`);
   await db.tx(async (q) => {
-    if (await q.get('SELECT 1 AS yes FROM departments LIMIT 1')) return;
+    if (await q.get('SELECT 1 AS yes FROM departments LIMIT 1')) {
+      // "Appliances" is on the guest page, so an older database gets it too.
+      const dept = await q.get("SELECT id FROM departments WHERE name = 'Engineering'");
+      if (dept && !await q.get("SELECT 1 AS yes FROM categories WHERE name = 'Appliances'")) {
+        const [name, audience, a, b, icon, choices] = CATALOGUE.Engineering.find((c) => c[0] === 'Appliances');
+        await q.run('INSERT INTO categories (name, dept_id, audience, respond_min, resolve_min, icon, choices) VALUES (?,?,?,?,?,?,?)', name, dept.id, audience, a, b, icon, choices);
+      }
+      return;
+    }
     for (const [dept, cats] of Object.entries(CATALOGUE)) {
       const { id } = await q.run('INSERT INTO departments (name) VALUES (?)', dept);
       for (const [name, audience, a, b, icon, choices] of cats)

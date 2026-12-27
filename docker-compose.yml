@@ -13,6 +13,8 @@ services:
       ADMIN_NAME: ${ADMIN_NAME:-Manager}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      SMS_WEBHOOK_URL: ${SMS_WEBHOOK_URL:-}
+      SMS_WEBHOOK_TOKEN: ${SMS_WEBHOOK_TOKEN:-}
     networks: [web, data]
   db:
     image: mysql:8.4
