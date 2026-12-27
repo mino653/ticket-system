@@ -6,8 +6,12 @@ There are two main pages, each with its own sign-in:
 
 | Page | Address | Who | Sign-in |
 |---|---|---|---|
-| Guest | `/guest` | Guests in house | QR code on their welcome card, a code sent to their phone, or apartment number and PIN |
-| Staff board | `/staff` | Departments, guest relations (GRE) and managers (GRM) | Work email and password |
+| Guest | `/guest` | Guests in house | QR card, email and password, phone code, or apartment number and PIN |
+| Staff board | `/staff` | Departments, guest relations (GRE) and managers (GRM) | Email and password. People create their own account with the team code |
+
+The guest and staff pages do not link to each other. Guests create their email login themselves, by entering their apartment number and PIN once.
+
+To try the demo: scan a card in [qr-codes/test-cards.png](qr-codes/test-cards.png), sign in as `maya@demo.hotel` with `demo1234`, or create a staff account with team code `TEAMDEMO`.
 
 The staff board has four columns: New, In Progress, Waiting on Guest and Resolved. Each card has a button for its next step (**Start work**, **Reply**, **Resolve**, **Resume**); open the card to assign it or change anything else. On a phone the board shows one column at a time, with tabs and a bottom bar. A third page, `/manage`, is linked from the board's header: check-in and welcome cards, closed tickets, reports, team, request types and new tickets.
 
@@ -79,7 +83,7 @@ It asks for the web address and the manager's email, creates the MySQL database 
 Then, from the staff board (**Check-in**, or the menu under your name):
 
 1. Change your password and set the hotel name in the menu under your name.
-2. **Team**: add your staff, each with a role and department.
+2. **Team**: give your staff the team code shown there. Each person creates their own account on `/staff`.
 3. **Request types**: check what guests can ask for and how quickly it should be done.
 4. **Apartments and guests**: check in a guest and print their card. Checking them out ends their access.
 

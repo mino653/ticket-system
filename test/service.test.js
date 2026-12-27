@@ -278,3 +278,33 @@ test('codes are sent by text only when a sender is set up, without saying who is
     } finally { app.close(); app.closeAllConnections(); }
   }
 });
+
+test('a QR card signs its guest in until the card is replaced or they check out', async () => {
+  const { svc, u, stay } = await hotel(), g = await stay('101');
+  const { qr } = await svc.stayAction(u.gre, g.stay_id, { action: 'card' });
+  const { token } = await svc.guestLogin({ qr });
+  assert.equal((await svc.whoami(token)).room, '101');
+  const fresh = await svc.stayAction(u.gre, g.stay_id, { action: 'pin' });
+  await assert.rejects(svc.guestLogin({ qr }), status(401));
+  await svc.guestLogin({ qr: fresh.qr });
+  await svc.stayAction(u.gre, g.stay_id, { action: 'checkout' });
+  await assert.rejects(svc.guestLogin({ qr: fresh.qr }), status(401));
+});
+
+test('a guest makes an email login only with their apartment PIN', async () => {
+  const { svc, stay } = await hotel(), g = await stay('101'), who = { email: 'Me@Mail.com', password: 'password1' };
+  await assert.rejects(svc.guestRegister({ ...who, room: '101', pin: 'wrong' }), status(401));
+  await svc.guestRegister({ ...who, room: '101', pin: g.pin });
+  assert.equal((await svc.whoami((await svc.guestLogin(who)).token)).room, '101');
+  await assert.rejects(svc.guestLogin({ email: 'me@mail.com', password: 'password2' }), status(401));
+});
+
+test('staff sign themselves up only with the team code, and never as a manager', async () => {
+  const { db, svc, u } = await hotel(), dept = (await db.get("SELECT id FROM departments WHERE name = 'Engineering'")).id;
+  const form = { name: 'New Person', email: 'new@x.com', password: 'password1', dept_id: dept, role: 'grm' };
+  await assert.rejects(svc.staffRegister({ ...form, code: 'GUESS' }), status(403));
+  await assert.rejects(svc.joinCode(u.gre), status(403));
+  const { code } = await svc.joinCode(u.grm);
+  const me = await svc.whoami((await svc.staffRegister({ ...form, code: code.toLowerCase() })).token);
+  assert.equal(me.role, 'staff');
+});

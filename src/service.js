@@ -40,8 +40,8 @@ export const usedMs = (t, now) => t.used_ms + (t.clock_since == null ? 0 : Math.
 
 // Reads run directly on the database. Everything that writes runs in one transaction, so a ticket,
 // its history and its alerts are saved together or not at all.
-const READS = ['whoami', 'list', 'summary', 'detail', 'photo', 'meta', 'alerts', 'report', 'reportCsv', 'stays', 'users', 'settings', 'hasUsers'];
-const WRITES = ['staffLogin', 'guestLogin', 'guestCode', 'logout', 'create', 'act', 'sweep', 'readAlerts', 'checkIn', 'stayAction', 'addUser', 'insertUser', 'userAction', 'changePassword', 'saveCategory', 'saveSettings'];
+const READS = ['whoami', 'list', 'summary', 'detail', 'photo', 'meta', 'departments', 'alerts', 'report', 'reportCsv', 'stays', 'users', 'settings', 'hasUsers'];
+const WRITES = ['staffLogin', 'guestLogin', 'guestCode', 'guestRegister', 'staffRegister', 'joinCode', 'newJoinCode', 'logout', 'create', 'act', 'sweep', 'readAlerts', 'checkIn', 'stayAction', 'addUser', 'insertUser', 'userAction', 'changePassword', 'saveCategory', 'saveSettings'];
 
 export function createService(db, { now = Date.now } = {}) {
   const attempts = new Map(), svc = {}, reads = rules(db, now, attempts);
@@ -121,7 +121,22 @@ function rules(q, now, attempts) {
     await run('INSERT INTO login_codes (phone, stay_id, code, expires_at) VALUES (?,?,?,?)', key, stay.id, hashSecret(code), now() + CODE_MS);
     return { phone: key, code };
   }
-  async function guestLogin({ room, pin, phone, code }, ip = '') {
+  async function guestLogin({ room, pin, phone, code, qr, email, password }, ip = '') {
+    // The token on a welcome card. It is long and random, and stops working at check-out.
+    if (qr != null) {
+      const s = await get('SELECT id FROM stays WHERE qr = ? AND checked_out_at IS NULL', text(qr, 'The card code', 64));
+      if (!s) fail(401, 'That card is no longer valid. Ask the front desk for a new one.');
+      return await openSession('guest', s.id, 24 * 14);
+    }
+    if (email != null) {
+      const address = text(email, 'Email', 200).toLowerCase(), typed = text(password, 'Password', 200);
+      const s = await guard(`e|${address}`, ip, async () => {
+        const row = await get('SELECT id, password FROM stays WHERE email = ? AND checked_out_at IS NULL', address);
+        return checkSecret(typed, row?.password ?? DUMMY) && row;
+      });
+      if (!s) fail(401, 'Email or password is incorrect.');
+      return await openSession('guest', s.id, 24 * 14);
+    }
     if (phone != null) {
       const key = phoneKey(phone) ?? fail(400, 'Enter your mobile number.'), typed = text(code, 'The code', 10);
       // Four digits are easy to guess, so only a few tries are allowed.
@@ -140,6 +155,43 @@ function rules(q, now, attempts) {
     });
     if (!s) fail(401, 'Apartment number or PIN is incorrect. The front desk can give you a new PIN.');
     return await openSession('guest', s.id, 24 * 14);
+  }
+  // A guest makes their own email login, by showing once that the apartment is theirs.
+  async function guestRegister({ email, password: secret, room, pin }, ip = '') {
+    const address = emailOf(email), hashed = password(secret);
+    room = text(room, 'Apartment number', 20).toUpperCase(); pin = text(pin, 'PIN', 20);
+    const s = await guard(`g|${room}`, ip, async () => {
+      const row = await get('SELECT * FROM stays WHERE room = ? AND checked_out_at IS NULL', room);
+      return checkSecret(pin, row?.pin ?? DUMMY) && row;
+    });
+    if (!s) fail(401, 'Apartment number or PIN is incorrect. Both are on your welcome card.');
+    if (await get('SELECT 1 FROM stays WHERE email = ? AND checked_out_at IS NULL AND id <> ?', address, s.id)) fail(409, 'This email is already used for another apartment.');
+    await run('UPDATE stays SET email = ?, password = ? WHERE id = ?', address, hashed, s.id);
+    return await openSession('guest', s.id, 24 * 14);
+  }
+  // Staff make their own account. The team code keeps strangers out, who could otherwise read guests' details.
+  async function staffRegister(b, ip = '') {
+    count([[`join|${ip}`, 10]], 15 * MIN);
+    const stored = (await get("SELECT value FROM settings WHERE name = 'join_code'"))?.value;
+    const typed = text(b.code, 'Team code', 40).toUpperCase();
+    if (!stored || sha(typed) !== sha(stored)) fail(403, 'That team code is not right. Ask your manager for it.');
+    const dept = await get('SELECT id, name FROM departments WHERE id = ?', Number(b.dept_id) || 0) ?? fail(400, 'Choose your department.');
+    const { id } = await insertUser({ name: b.name, email: emailOf(b.email), password: b.password, role: dept.name === 'Guest Relations' ? 'gre' : 'staff', dept_id: dept.id });
+    return await openSession('staff', id, 12);
+  }
+  const departments = async () => await all('SELECT id, name FROM departments ORDER BY id');
+  const emailOf = (v) => { v = text(v, 'Email', 200).toLowerCase(); return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? v : fail(400, 'Enter a valid email address.'); };
+  // Letters and numbers that can't be mistaken for each other.
+  async function newJoinCode(me) {
+    need(me, 'grm');
+    const value = Array.from({ length: 8 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[randomInt(0, 31)]).join('');
+    await run("DELETE FROM settings WHERE name = 'join_code'"); await run("INSERT INTO settings (name, value) VALUES ('join_code', ?)", value);
+    return { code: value };
+  }
+  async function joinCode(me) {
+    need(me, 'grm');
+    const stored = (await get("SELECT value FROM settings WHERE name = 'join_code'"))?.value;
+    return stored ? { code: stored } : await newJoinCode(me);
   }
   async function whoami(token) {
     if (!token) return null;
@@ -473,23 +525,31 @@ function rules(q, now, attempts) {
 
   // ---- Stays, team and TAT policy ------------------------------------------
   const newPin = () => String(randomInt(0, 1e6)).padStart(6, '0');
+  const newCard = () => randomBytes(18).toString('base64url');
   const stays = async (me) => { need(me, 'gre', 'grm'); return (await all(`SELECT s.id, s.room, s.guest_name, s.vip, s.phone, s.checked_in_at, (SELECT count(*) FROM tickets t WHERE t.stay_id = s.id AND t.status IN ${LIVE}) AS open_tickets FROM stays s WHERE checked_out_at IS NULL`)).sort((a, b) => a.room.localeCompare(b.room, 'en', { numeric: true })); };
   async function checkIn(me, b) {
     need(me, 'gre', 'grm');
-    const room = text(b.room, 'Apartment number', 20).toUpperCase(), name = text(b.guest_name, 'Guest name', 100), pin = newPin();
+    const room = text(b.room, 'Apartment number', 20).toUpperCase(), name = text(b.guest_name, 'Guest name', 100), pin = newPin(), qr = newCard();
     const phone = text(b.phone, 'Mobile number', 30, false) ? phoneKey(b.phone) ?? fail(400, 'Enter a full mobile number, or leave it empty.') : null;
     if (await get('SELECT 1 FROM stays WHERE room = ? AND checked_out_at IS NULL', room)) fail(409, `Apt ${room} is occupied. Check out the current guest first.`);
-    const id = (await unique(run('INSERT INTO stays (room, guest_name, vip, pin, checked_in_at, phone) VALUES (?,?,?,?,?,?)', room, name, b.vip ? 1 : 0, hashSecret(pin), now(), phone), `Apt ${room} is occupied. Check out the current guest first.`)).id;
-    return { id, room, pin, guest_name: name };
+    const id = (await unique(run('INSERT INTO stays (room, guest_name, vip, pin, checked_in_at, phone, qr) VALUES (?,?,?,?,?,?,?)', room, name, b.vip ? 1 : 0, hashSecret(pin), now(), phone, qr), `Apt ${room} is occupied. Check out the current guest first.`)).id;
+    return { id, room, pin, guest_name: name, qr };
   }
   async function stayAction(me, id, b) {
     need(me, 'gre', 'grm');
     const s = await get('SELECT * FROM stays WHERE id = ? AND checked_out_at IS NULL', Number(id) || 0) ?? fail(404, 'This guest is no longer checked in.');
+    // Show the saved QR card again, without changing the PIN.
+    if (b.action === 'card') {
+      const qr = s.qr ?? newCard(); if (!s.qr) await run('UPDATE stays SET qr = ? WHERE id = ?', qr, s.id);
+      return { room: s.room, guest_name: s.guest_name, qr };
+    }
     if (b.action !== 'pin' && b.action !== 'checkout') fail(400, 'Unknown action.');
     await run("DELETE FROM sessions WHERE kind = 'guest' AND subject_id = ?", s.id);
     await run('DELETE FROM login_codes WHERE stay_id = ?', s.id);
     if (b.action === 'checkout') { await run('UPDATE stays SET checked_out_at = ? WHERE id = ?', now(), s.id); return {}; }
-    const pin = newPin(); await run('UPDATE stays SET pin = ? WHERE id = ?', hashSecret(pin), s.id); return { room: s.room, pin, guest_name: s.guest_name };
+    const pin = newPin(), qr = newCard(); // a lost card: both the old PIN and the old code stop working
+    await run('UPDATE stays SET pin = ?, qr = ? WHERE id = ?', hashSecret(pin), qr, s.id);
+    return { room: s.room, pin, qr, guest_name: s.guest_name };
   }
   const users = async (me) => { need(me, 'grm'); return await all('SELECT u.id, u.name, u.email, u.role, u.active, d.name AS dept FROM users u JOIN departments d ON d.id = u.dept_id ORDER BY u.active DESC, d.id, u.name'); };
   const password = (v) => { v = text(v, 'Password', 200); return v.length >= 8 ? hashSecret(v) : fail(400, 'Use a password of at least 8 characters.'); };
@@ -544,5 +604,5 @@ function rules(q, now, attempts) {
   }
   async function hasUsers() { return !!await get('SELECT 1 AS yes FROM users LIMIT 1'); }
 
-  return { staffLogin, guestLogin, guestCode, whoami, logout, list, summary, detail, photo, create, act, meta, sweep, alerts, readAlerts, report, reportCsv, stays, checkIn, stayAction, users, addUser, insertUser, userAction, changePassword, saveCategory, settings, saveSettings, hasUsers };
+  return { guestRegister, staffRegister, joinCode, newJoinCode, departments, staffLogin, guestLogin, guestCode, whoami, logout, list, summary, detail, photo, create, act, meta, sweep, alerts, readAlerts, report, reportCsv, stays, checkIn, stayAction, users, addUser, insertUser, userAction, changePassword, saveCategory, settings, saveSettings, hasUsers };
 }

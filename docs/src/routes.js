@@ -1,6 +1,6 @@
 // The API behind both pages: /api/guest/... and /api/staff/... Each area has its own sign-in, and
 // neither accepts the other's. Used by the server and by the browser-only demo.
-import { AppError } from './service.js?v=db2c55880e';
+import { AppError } from './service.js?v=3b0c3b73ca';
 
 // `sms(number, message)` sends a text message. Without it, guests sign in by QR code or room and PIN.
 export function createRoutes(svc, { sms } = {}) {
@@ -27,6 +27,8 @@ export function createRoutes(svc, { sms } = {}) {
     ['POST', /^users\/(\d+)$/, ({ me, id, body }) => svc.userAction(me, id, body)],
     ['POST', /^categories$/, ({ me, body }) => svc.saveCategory(me, null, body)],
     ['POST', /^categories\/(\d+)$/, ({ me, id, body }) => svc.saveCategory(me, id, body)],
+    ['GET', /^team-code$/, ({ me }) => svc.joinCode(me)],
+    ['POST', /^team-code$/, ({ me }) => svc.newJoinCode(me)],
     ['POST', /^settings$/, ({ me, body }) => svc.saveSettings(me, body)],
     ['POST', /^password$/, ({ me, body, token }) => svc.changePassword(me, body, token)],
   ];
@@ -37,6 +39,8 @@ export function createRoutes(svc, { sms } = {}) {
     const [, area, rest] = /^\/api\/(guest|staff)\/([\w./-]+)$/.exec(path) ?? [];
     if (!area) throw new AppError(404, 'Not found.');
     if (method === 'POST' && rest === 'login') return { session: await (area === 'staff' ? svc.staffLogin : svc.guestLogin)(body, ip), data: {} };
+    if (method === 'POST' && rest === 'register') return { session: await (area === 'staff' ? svc.staffRegister : svc.guestRegister)(body, ip), data: {} };
+    if (method === 'GET' && area === 'staff' && rest === 'departments') return { data: await svc.departments() };
     if (method === 'POST' && area === 'guest' && rest === 'code') {
       if (!sms && !demo) throw new AppError(503, 'Codes by text message are not set up here. Use the QR code on your welcome card, or your apartment number and PIN.');
       const { phone, code } = await svc.guestCode(body, ip);

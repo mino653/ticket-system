@@ -76,7 +76,7 @@ That is a real server. It keeps data in memory, so it forgets everything when yo
    npm start
    ```
 
-The server creates all the tables itself. Open <http://localhost:3000/staff> and sign in with that email and password. It is empty now: add your team, then check in a guest.
+The server creates all the tables itself. Open <http://localhost:3000/staff> and sign in with that email and password. It is empty now: give your team the code under **Team** so they can create their accounts, then check in a guest.
 
 `set` only lasts while that window is open. Next time, set `DATABASE_URL` again and run `npm start`. The two `ADMIN_` lines are only needed the very first time.
 

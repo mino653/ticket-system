@@ -15,7 +15,6 @@ const roleName = () => ['grm', 'gre'].includes(me.role) ? me.role.toUpperCase() 
 
 const account = () => h('button', { class: 'account', 'aria-label': `Account: ${me.name}`, onclick: (e) => menu(e.currentTarget, [
   ...(demo ? [h('p', {}, 'Demo: see it as'), ...demo.staff.map((a) => ({ label: a.label, icon: 'user', run: () => switchTo(a) })),
-    { label: 'Guest page (new tab)', icon: 'arrow-up-right', run: () => window.open(document.body.dataset.guest, '_blank', 'noopener') },
     demo.reset && { label: 'Start the demo again', icon: 'rotate-ccw', run: () => demo.reset() }, h('hr')] : []),
   me.role === 'grm' && { label: 'Hotel name', icon: 'building-2', run: () => ask('Hotel name', [{ name: 'hotel', label: 'Shown to guests and staff', required: true, max: 60, value: hotel }], 'Save', async (d) => { await api('settings', d); closeModal(); stop(); await start(); toast('Saved.'); }) },
   { label: 'Change my password', icon: 'lock-keyhole', run: () => ask('Change my password', [{ name: 'current', label: 'Current password', type: 'password', required: true, auto: 'current-password' }, { name: 'password', label: 'New password', type: 'password', required: true, auto: 'new-password', hint: 'At least 8 characters.' }], 'Change password', async (d) => { await api('password', d); closeModal(); toast('Password changed.'); }) },
@@ -43,7 +42,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && me
 try {
   // The demo signs in by itself. The live system always asks.
   if (!await start()) {
-    const a = demo?.staff.find((x) => x.as === (query.get('as') ?? 'grm'));
+    const a = demo?.staff.find((x) => x.as === (query.get('as')));
     if (a) await enter(a); else login();
   }
 } catch (e) { put(root, h('div', { class: 'login' }, h('div', { class: 'panel' }, h('p', {}, e.message), h('button', { class: 'primary', onclick: () => location.reload() }, 'Try again')))); }

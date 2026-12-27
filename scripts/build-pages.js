@@ -19,7 +19,7 @@ for (const name of ['guest', 'staff', 'manage']) {
   if (!['pages/boot.js', 'data-staff="staff.html"'].every((x) => page.includes(x))) throw new Error(`public/${name}.html no longer has the expected markup`);
   writeFileSync(`${out}${name}.html`, page);
 }
-writeFileSync(`${out}index.html`, '<!doctype html><meta charset="utf-8"><title>Hotel tickets</title><meta http-equiv="refresh" content="0; url=staff.html"><p><a href="guest.html">Guest page</a> <a href="staff.html">Staff page</a></p>\n');
+writeFileSync(`${out}index.html`, '<!doctype html><meta charset="utf-8"><title>Hotel tickets</title><meta http-equiv="refresh" content="0; url=guest.html"><p><a href="guest.html">Guest page</a></p>\n');
 writeFileSync(`${out}.nojekyll`, '');
 
 // GitHub Pages lets a browser keep a file for 10 minutes, so right after an update it could run an old

@@ -2,12 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0B6945">
 <title>Staff Ticket Board — Veranda Residences</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/symbols.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="veranda.css?v=db2c55880e">
+<link rel="stylesheet" href="veranda.css?v=3b0c3b73ca">
 </head>
 <body data-page="staff" data-script="staff.js" data-guest="guest.html" data-staff="staff.html" data-manage="manage.html" class="bg-light-surface text-light-on-surface font-body antialiased">
   <div class="min-h-screen flex flex-col">
@@ -25,7 +26,6 @@
         <div id="header-actions" class="hidden items-center gap-sm shrink-0">
           <a id="new-link" href="manage?page=rooms&amp;new=1" class="btn btn-primary hidden lg:inline-flex"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>New Ticket</a>
           <a id="rooms-link" href="manage?page=rooms" class="btn hidden lg:inline-flex"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">meeting_room</span>Check-in</a>
-          <a id="guest-link" href="guest" target="_blank" rel="noopener" class="btn hidden lg:inline-flex"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">open_in_new</span>Guest Form</a>
           <button type="button" id="bell-btn" popovertarget="alerts-menu" class="btn icon-btn relative" aria-label="Alerts">
             <span class="material-symbols-outlined text-[20px]" aria-hidden="true">notifications</span>
             <span id="bell-count" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-xs rounded-full bg-light-error text-light-on-error font-body text-label-sm items-center justify-center"></span>
@@ -42,7 +42,8 @@
 
     <!-- Sign-in -->
     <section id="signin" class="hidden flex-1 items-start justify-center px-lg py-3xl">
-      <form id="signin-form" class="w-full max-w-sm bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-2xl shadow-sm flex flex-col gap-lg">
+      <div class="w-full max-w-sm flex flex-col gap-md">
+        <form id="signin-form" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-2xl shadow-sm flex flex-col gap-lg">
         <div class="flex flex-col gap-xs">
           <h1 class="font-headline text-headline-md">Staff sign-in</h1>
           <p id="signin-note" class="font-body text-body-md text-light-on-surface-variant">Use your work email and password.</p>
@@ -52,6 +53,25 @@
         <p id="signin-error" class="error" role="alert"></p>
         <button type="submit" class="btn btn-primary">Sign in</button>
       </form>
+        <form id="signup-form" class="hidden bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-2xl shadow-sm flex-col gap-lg">
+          <div class="flex flex-col gap-xs">
+            <h1 class="font-headline text-headline-md">Create your account</h1>
+            <p class="font-body text-body-md text-light-on-surface-variant">Ask your manager for the team code.</p>
+          </div>
+          <label class="label">Your name<input id="signup-name" autocomplete="name" maxlength="100" required class="field"></label>
+          <label class="label">Email<input id="signup-email" type="email" autocomplete="email" maxlength="200" required class="field"></label>
+          <label class="label">Password (8 characters or more)<input id="signup-password" type="password" autocomplete="new-password" minlength="8" maxlength="200" required class="field"></label>
+          <label class="label">Department<select id="signup-dept" required class="field"></select></label>
+          <label class="label">Team code<input id="signup-code" autocomplete="off" maxlength="40" required class="field"></label>
+          <p id="signup-error" class="error" role="alert"></p>
+          <button type="submit" class="btn btn-primary">Create account</button>
+        </form>
+        <button type="button" id="signup-toggle" class="btn">New here? Create your account</button>
+        <div id="demo-signin" class="hidden flex-col gap-xs">
+          <button type="button" id="demo-enter" class="btn">Enter as the demo manager</button>
+          <p class="font-body text-label-md text-light-on-surface-variant">Demo team code: <strong id="demo-code"></strong></p>
+        </div>
+      </div>
     </section>
 
     <!-- Board -->
@@ -122,7 +142,6 @@
       <a href="#" id="nav-board" class="nav-item text-light-primary" aria-current="page"><span class="material-symbols-outlined text-[22px]" aria-hidden="true">dashboard</span>Tickets</a>
       <a id="nav-rooms" href="manage?page=rooms" class="nav-item"><span class="material-symbols-outlined text-[22px]" aria-hidden="true">meeting_room</span>Check-in</a>
       <a id="nav-new" href="manage?page=rooms&amp;new=1" class="nav-item"><span class="material-symbols-outlined text-[22px]" aria-hidden="true">add</span>New ticket</a>
-      <a id="nav-guest" href="guest" target="_blank" rel="noopener" class="nav-item"><span class="material-symbols-outlined text-[22px]" aria-hidden="true">open_in_new</span>Guest form</a>
     </nav>
   </div>
 
@@ -216,8 +235,8 @@
 
   <div id="toast" popover="manual" role="status" class="fixed inset-auto top-20 lg:top-auto lg:bottom-6 left-1/2 -translate-x-1/2 m-0 w-max max-w-[calc(100vw-24px)] border-0 rounded-md bg-light-inverse-surface text-light-inverse-on-surface px-lg py-md font-body text-body-md shadow-sm [&_button]:ml-lg [&_button]:font-semibold [&_button]:text-light-inverse-primary [&_button]:cursor-pointer"></div>
   <noscript>This page needs JavaScript.</noscript>
-  <script type="importmap">{"imports":{"node:crypto":"./pages/node-shims.js?v=db2c55880e"}}</script>
+  <script type="importmap">{"imports":{"node:crypto":"./pages/node-shims.js?v=3b0c3b73ca"}}</script>
 <script src="pages/vendor/sql-wasm-browser.js"></script>
-<script type="module" src="pages/boot.js?v=db2c55880e"></script>
+<script type="module" src="pages/boot.js?v=3b0c3b73ca"></script>
 </body>
 </html>

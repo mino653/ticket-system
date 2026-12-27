@@ -1,5 +1,5 @@
 // Fills an empty database with a fictional hotel: two weeks of finished tickets and a live floor.
-import { createService } from './service.js?v=db2c55880e';
+import { createService } from './service.js?v=3b0c3b73ca';
 
 export async function seedDemo(db) {
   let clock = Date.now();
@@ -65,12 +65,18 @@ export async function seedDemo(db) {
   await db.exec('DELETE FROM notifications');
   for (const [m, fn] of steps.sort((a, b) => b[0] - a[0])) { at(m); await svc.sweep(); await fn(); }
   clock = start; await svc.sweep();
+  // Test logins for the demo only: fixed QR cards, one guest email login and the team code.
+  for (const room of ['4B', '2A', '6C', '1D']) await db.run('UPDATE stays SET qr = ? WHERE id = ?', `test-${room}`, S[room].stay_id);
+  await svc.guestRegister({ email: 'maya@demo.hotel', password: PASSWORD, room: '4B', pin: guestPin });
+  await db.run("DELETE FROM settings WHERE name = 'join_code'");
+  await db.run("INSERT INTO settings (name, value) VALUES ('join_code', 'TEAMDEMO')");
   const { m } = await db.get('SELECT max(id) AS m FROM notifications');
   await db.run('UPDATE notifications SET is_read = 1 WHERE id <= ?', m - 12);
   await svc.saveSettings(U.Elena, { hotel: 'Veranda Residences' });
 
   // One-click accounts for the sign-in page.
   return {
+    join: 'TEAMDEMO',
     staff: [['GRE desk', 'sofia', 'gre'], ['Duty Manager (GRM)', 'elena', 'grm'], ['Head of housekeeping', 'lakshmi', 'hod'], ['Housekeeping staff', 'ravi', 'staff'], ['Engineering staff', 'marcus', 'engineering']].map(([label, n, as]) => ({ label, as, email: `${n}@demo.hotel`, password: PASSWORD })),
     guest: { label: 'Guest, apartment 4B', room: '4B', pin: guestPin }, guests,
   };

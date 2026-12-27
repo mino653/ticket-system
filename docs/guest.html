@@ -7,7 +7,7 @@
 <title>Report an Issue — Veranda Residences</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/symbols.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="veranda.css?v=db2c55880e">
+<link rel="stylesheet" href="veranda.css?v=3b0c3b73ca">
 </head>
 <body data-page="guest" data-script="guest.js" data-guest="guest.html" data-staff="staff.html" data-manage="manage.html" class="bg-light-surface text-light-on-surface font-body antialiased">
   <div class="min-h-screen flex flex-col">
@@ -27,10 +27,6 @@
             <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">call</span>
             <span class="font-body text-body-md tabular-nums">24/7 Front Desk · Ext. 0</span>
           </div>
-          <a id="staff-link" href="staff" class="shrink-0 inline-flex items-center justify-center gap-xs px-md sm:px-lg py-sm rounded-md bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span>
-            <span class="font-body text-label-lg">Staff Board</span>
-          </a>
         </div>
       </div>
     </header>
@@ -44,7 +40,7 @@
               <div class="flex items-center justify-between gap-md border-b border-light-outline-variant pb-lg">
                 <div class="flex flex-col gap-xs">
                   <h2 class="font-headline text-headline-md text-light-on-surface">Report an Apartment Issue</h2>
-                  <p class="font-body text-body-md text-light-on-surface-variant">Verify with QR code or phone number · No password needed</p>
+                  <p class="font-body text-body-md text-light-on-surface-variant">Verify with your QR card, phone number or email</p>
                 </div>
                 <span role="status" class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-success-container text-on-success-container shrink-0">
                   <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
@@ -56,8 +52,9 @@
                 <div class="flex flex-wrap items-center justify-between gap-sm">
                   <span class="font-body text-label-md text-light-on-surface">1. Verify your stay</span>
                   <div id="auth-tabs" class="inline-flex rounded-md bg-light-surface-container-highest p-xs gap-xs" role="tablist" aria-label="Verification method">
-                    <button type="button" id="tab-qr" role="tab" aria-selected="true" class="auth-tab px-md py-xs rounded-sm bg-light-surface-container-lowest text-light-on-surface font-body text-label-md shadow-sm transition-colors duration-state-change ease-state-change cursor-pointer">Scan QR Code</button>
-                    <button type="button" id="tab-phone" role="tab" aria-selected="false" class="auth-tab px-md py-xs rounded-sm text-light-on-surface-variant hover:text-light-on-surface font-body text-label-md transition-colors duration-state-change ease-state-change cursor-pointer">Phone Number</button>
+                    <button type="button" id="tab-qr" role="tab" aria-selected="true" class="auth-tab px-md py-xs rounded-sm bg-light-surface-container-lowest text-light-on-surface font-body text-label-md shadow-sm transition-colors duration-state-change ease-state-change cursor-pointer">QR Code</button>
+                    <button type="button" id="tab-phone" role="tab" aria-selected="false" class="auth-tab px-md py-xs rounded-sm text-light-on-surface-variant hover:text-light-on-surface font-body text-label-md transition-colors duration-state-change ease-state-change cursor-pointer">Phone</button>
+                    <button type="button" id="tab-email" role="tab" aria-selected="false" class="auth-tab px-md py-xs rounded-sm text-light-on-surface-variant hover:text-light-on-surface font-body text-label-md transition-colors duration-state-change ease-state-change cursor-pointer">Email</button>
                   </div>
                 </div>
 
@@ -111,6 +108,21 @@
                       <input id="otp-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="4" placeholder="e.g. 4829" class="w-full px-lg py-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface placeholder:text-light-on-surface-variant font-mono text-mono-md focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
                     </label>
                     <button type="button" id="verify-otp-btn" class="sm:col-span-4 px-lg py-sm rounded-md bg-light-primary text-light-on-primary hover:bg-light-tertiary font-body text-label-lg transition-colors duration-state-change ease-state-change cursor-pointer">Verify</button>
+                  </div>
+                </div>
+
+                <div id="panel-email" class="hidden flex-col gap-md bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-lg">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-sm">
+                    <label class="flex flex-col gap-xs"><span class="font-body text-label-md text-light-on-surface">Email</span><input id="email-input" type="email" autocomplete="email" maxlength="200" class="w-full px-lg py-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface placeholder:text-light-on-surface-variant font-body text-body-md focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none"></label>
+                    <label class="flex flex-col gap-xs"><span class="font-body text-label-md text-light-on-surface">Password</span><input id="password-input" type="password" autocomplete="current-password" maxlength="200" class="w-full px-lg py-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface placeholder:text-light-on-surface-variant font-body text-body-md focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none"></label>
+                  </div>
+                  <div id="register-row" class="hidden grid-cols-1 sm:grid-cols-2 gap-sm">
+                    <label class="flex flex-col gap-xs"><span class="font-body text-label-md text-light-on-surface">Apartment number</span><input id="reg-room" type="text" maxlength="20" autocomplete="off" class="w-full px-lg py-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface placeholder:text-light-on-surface-variant font-body text-body-md focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none"></label>
+                    <label class="flex flex-col gap-xs"><span class="font-body text-label-md text-light-on-surface">6-digit PIN on your welcome card</span><input id="reg-pin" type="text" inputmode="numeric" maxlength="6" autocomplete="off" class="w-full px-lg py-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface placeholder:text-light-on-surface-variant font-body text-body-md focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none"></label>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-md">
+                    <button type="button" id="email-btn" class="px-lg py-sm rounded-md bg-light-primary text-light-on-primary hover:bg-light-tertiary font-body text-label-lg cursor-pointer">Sign in</button>
+                    <button type="button" id="register-toggle" class="font-body text-label-md text-light-primary hover:underline cursor-pointer" aria-expanded="false" aria-controls="register-row">First time? Create your login</button>
                   </div>
                 </div>
 
@@ -243,8 +255,8 @@
 
   <div id="toast" popover="manual" role="status" class="fixed inset-auto bottom-6 left-1/2 -translate-x-1/2 m-0 max-w-[calc(100vw-24px)] border-0 rounded-md bg-light-inverse-surface text-light-inverse-on-surface px-lg py-md font-body text-body-md shadow-sm [&_button]:ml-lg [&_button]:font-semibold [&_button]:text-light-inverse-primary [&_button]:cursor-pointer"></div>
   <noscript>This page needs JavaScript.</noscript>
-  <script type="importmap">{"imports":{"node:crypto":"./pages/node-shims.js?v=db2c55880e"}}</script>
+  <script type="importmap">{"imports":{"node:crypto":"./pages/node-shims.js?v=3b0c3b73ca"}}</script>
 <script src="pages/vendor/sql-wasm-browser.js"></script>
-<script type="module" src="pages/boot.js?v=db2c55880e"></script>
+<script type="module" src="pages/boot.js?v=3b0c3b73ca"></script>
 </body>
 </html>

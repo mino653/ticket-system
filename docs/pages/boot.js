@@ -1,9 +1,9 @@
 // Runs the whole system in the browser: answers the page's /api calls from a database kept in this browser.
-import { setup } from '../src/db.js?v=db2c55880e';
-import { sqliteAdapter } from '../src/sqlite.js?v=db2c55880e';
-import { createService, AppError } from '../src/service.js?v=db2c55880e';
-import { createRoutes } from '../src/routes.js?v=db2c55880e';
-import { seedDemo } from '../src/seed.js?v=db2c55880e';
+import { setup } from '../src/db.js?v=3b0c3b73ca';
+import { sqliteAdapter } from '../src/sqlite.js?v=3b0c3b73ca';
+import { createService, AppError } from '../src/service.js?v=3b0c3b73ca';
+import { createRoutes } from '../src/routes.js?v=3b0c3b73ca';
+import { seedDemo } from '../src/seed.js?v=3b0c3b73ca';
 
 const SQL = await initSqlJs({ locateFile: (f) => new URL(`vendor/${f}`, import.meta.url).href });
 let raw = new SQL.Database();
@@ -15,7 +15,7 @@ const driver = {
 const db = sqliteAdapter(driver);
 
 // Saved in localStorage, so reloads keep your changes and the guest page and staff page see each other.
-const KEY = 'hotel-tickets-demo-6', DAY = 86400e3;
+const KEY = 'hotel-tickets-demo-7', DAY = 86400e3;
 const toText = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192)); return btoa(s); };
 const toBytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
@@ -60,4 +60,4 @@ window.fetch = async (input, options = {}) => {
     return reply(JSON.stringify({ error: e instanceof AppError ? e.message : 'Something went wrong. Start the demo again from the account menu.' }), e.status ?? 500, 'application/json');
   }
 };
-await import(`../${document.body.dataset.script}?v=db2c55880e`);
+await import(`../${document.body.dataset.script}?v=3b0c3b73ca`);

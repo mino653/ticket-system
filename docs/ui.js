@@ -1,4 +1,4 @@
-import { ICONS } from './icons.js?v=db2c55880e';
+import { ICONS } from './icons.js?v=3b0c3b73ca';
 
 // Text always goes in through textContent, so nothing a guest types can run as HTML.
 const add = (el, kids) => el.append(...kids.flat(4).filter((x) => x != null && x !== false && x !== '')); // skips the gaps left by conditions

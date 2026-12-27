@@ -69,7 +69,7 @@ const CATALOGUE = {
 };
 
 // Columns that were added later, for databases made by an earlier version.
-const ADDED = [['stays', 'phone', 'VARCHAR(20)'], ['tickets', 'entry_ok', 'TINYINT']];
+const ADDED = [['stays', 'phone', 'VARCHAR(20)'], ['stays', 'qr', 'VARCHAR(64)'], ['stays', 'email', 'VARCHAR(200)'], ['stays', 'password', 'VARCHAR(200)'], ['tickets', 'entry_ok', 'TINYINT']];
 
 // Creates whatever is missing. Safe to run on every start.
 export async function setup(db) {

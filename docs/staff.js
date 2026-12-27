@@ -1,6 +1,6 @@
 // The staff board: four columns, a slide-over ticket panel, and live updates.
 // Check-in, closed tickets, reports, team and request types are on the manage page.
-import { h, put, api, net, toast, attempt, sendOnEnter, dur, when, now, cap, $, $$ } from './ui.js?v=db2c55880e';
+import { h, put, api, net, toast, attempt, sendOnEnter, dur, when, now, cap, $, $$ } from './ui.js?v=3b0c3b73ca';
 
 let me = null, demo = null, meta = null, hotel, timer, tickets = [], done = [], responses = [], unread = null, drawn = '', known = null;
 let tabPicked = false, openId = null, openT = null, shownId = null, shownThread = null, pending = null, sig = '', toGuest = true, onPane = 'chat', dragged = null, loadSeq = 0;
@@ -209,12 +209,10 @@ async function fill() {
   show('#note-audience', guest, 'inline-flex'); noteLabels();
 
   const link = (label, run, tone = '') => h('button', { type: 'button', class: `btn ${tone}`, onclick: attempt(run) }, label);
-  const demoGuest = demo?.guests?.find((g) => g.stay_id === t.stay_id);
   put($('#drawer-links'),
     can('close') ? link('Confirm and close', () => act({ action: 'close' })) : '',
     can('escalate') ? link('Escalate to manager', () => askMove({ actions: ['escalate'], label: 'What does the manager need to know?' })) : '',
-    can('cancel') ? link('Cancel ticket', () => askMove({ actions: ['cancel'], label: 'Why is it being cancelled?' }), 'text-light-error') : '',
-    demoGuest ? link('Open this guest’s screen', () => window.open(`${document.body.dataset.guest}?view=${demoGuest.room}&t=${t.id}`, '_blank', 'noopener')) : '');
+    can('cancel') ? link('Cancel ticket', () => askMove({ actions: ['cancel'], label: 'Why is it being cancelled?' }), 'text-light-error') : '');
   return true;
 }
 async function act(body) {
@@ -274,9 +272,15 @@ function signedOut(message) {
   for (const id of ['#ticket-drawer', '#password-dialog']) if ($(id).open) $(id).close();
   show('#board', false); show('#header-actions', false); show('#bottom-nav', false); show('#signin', true);
   say('#signin-note', message ?? 'Use your work email and password.');
+  signUp(false); show('#demo-signin', !!demo); if (demo) say('#demo-code', demo.join);
 }
 net.onSignedOut = () => me && signedOut('You have been signed out. Please sign in again.');
 async function signIn(details) { await api('login', details); await start(); }
+async function signUp(on) {
+  show('#signup-form', on); show('#signin-form', !on);
+  say('#signup-toggle', on ? 'I already have an account' : 'New here? Create your account');
+  if (on) put($('#signup-dept'), (await api('departments')).map((d) => h('option', { value: d.id }, d.name)));
+}
 async function start() {
   const r = await api('me'); net.skew = r.now - Date.now(); demo = r.demo && { ...r.demo, ...globalThis.demoExtras }; me = r.me; hotel = r.hotel;
   if (hotel !== 'Hotel') { say('#hotel-name', hotel); document.title = `Staff Ticket Board — ${hotel}`; }
@@ -293,10 +297,20 @@ async function start() {
 }
 
 const page = document.body.dataset;
-for (const [ids, href] of [[['#guest-link', '#nav-guest'], page.guest], [['#rooms-link', '#nav-rooms'], `${page.manage}?page=rooms`], [['#new-link', '#nav-new'], `${page.manage}?page=rooms&new=1`]]) for (const id of ids) $(id).href = href;
+for (const [ids, href] of [[['#rooms-link', '#nav-rooms'], `${page.manage}?page=rooms`], [['#new-link', '#nav-new'], `${page.manage}?page=rooms&new=1`]]) for (const id of ids) $(id).href = href;
 $('#nav-board').onclick = (e) => { e.preventDefault(); scrollTo({ top: 0, behavior: 'smooth' }); };
 for (const tab of $$('.tab')) tab.onclick = () => { showColumn(tab.dataset.tab); scrollTo({ top: 0 }); };
 $('#signin-form').onsubmit = async (e) => { e.preventDefault(); say('#signin-error'); try { await signIn({ email: $('#signin-email').value, password: $('#signin-password').value }); $('#signin-password').value = ''; } catch (x) { say('#signin-error', x.message); } };
+$('#signup-toggle').onclick = attempt(() => signUp($('#signup-form').classList.contains('hidden')));
+$('#signup-form').onsubmit = async (e) => {
+  e.preventDefault(); say('#signup-error');
+  const value = (id) => $(`#signup-${id}`).value;
+  try {
+    await api('register', { name: value('name'), email: value('email'), password: value('password'), dept_id: Number(value('dept')), code: value('code') });
+    $('#signup-form').reset(); await start();
+  } catch (x) { say('#signup-error', x.message); }
+};
+$('#demo-enter').onclick = attempt(() => signIn(demo.staff.find((x) => x.as === 'grm')));
 $('#password-form').onsubmit = async (e) => { e.preventDefault(); say('#password-error'); try { await api('password', { current: $('#password-current').value, password: $('#password-new').value }); $('#password-dialog').close(); toast('Password changed.'); } catch (x) { say('#password-error', x.message); } };
 $('#password-cancel').onclick = () => $('#password-dialog').close();
 $('#board-search').oninput = (e) => { view.q = e.target.value.trim().toLowerCase(); draw(); };
@@ -347,9 +361,9 @@ addEventListener('data-changed', () => refresh().catch(() => {})); // demo: anot
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh().catch(() => {}); });
 
 try {
-  // The demo signs in by itself. The live system always asks.
+  // Sign-in is always asked for. A demo link ending ?as=grm goes straight in, for testing.
   if (!await start()) {
-    const a = demo?.staff.find((x) => x.as === (new URLSearchParams(location.search).get('as') ?? 'grm'));
+    const a = demo?.staff.find((x) => x.as === new URLSearchParams(location.search).get('as'));
     if (a) await signIn(a); else signedOut();
   }
 } catch (e) { signedOut(); say('#signin-error', e.message); }

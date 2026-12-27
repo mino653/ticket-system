@@ -1,5 +1,5 @@
 // The guest page: verify the stay (QR card, phone code, or room and PIN), send a request, follow it and chat.
-import { h, put, api, net, toast, attempt, sendOnEnter, when, time, now, $, $$ } from './ui.js?v=db2c55880e';
+import { h, put, api, net, toast, attempt, sendOnEnter, when, time, now, $, $$ } from './ui.js?v=3b0c3b73ca';
 
 let me = null, demo = null, categories = [], timer, seen = '', replies = null, chatId = null, chatSig = '', lastTicket = null;
 const show = (el, on, display = 'flex') => { $(el).classList.toggle('hidden', !on); $(el).classList.toggle(display, on); };
@@ -11,16 +11,17 @@ const statusLine = (t) => [STATUS[t.status], t.status === 'on_hold' || !LIVE.inc
 
 // ---- Verifying the stay
 function drawStay() {
-  const phone = $('#tab-phone').getAttribute('aria-selected') === 'true';
+  const picked = (m) => $(`#tab-${m}`).getAttribute('aria-selected') === 'true', phone = picked('phone'), mail = picked('email');
   show('#auth-tabs', !me, 'inline-flex');
   show('#panel-verified', !!me);
-  show('#panel-qr', !me && !phone);
+  show('#panel-qr', !me && !phone && !mail);
+  show('#panel-email', !me && mail);
   show('#panel-phone', !me && phone);
   show('#demo-help', !me && !!demo);
   if (me) { say('#verified-title', `Verified · Apt ${me.room}, ${me.name}`); say('#verify-note'); say('#verify-error'); say('#form-error'); stopCamera(); }
 }
 function setTab(mode) {
-  for (const [id, on] of [['#tab-qr', mode === 'qr'], ['#tab-phone', mode === 'phone']]) {
+  for (const [id, on] of ['qr', 'phone', 'email'].map((m) => [`#tab-${m}`, mode === m])) {
     $(id).setAttribute('aria-selected', on);
     for (const c of ['bg-light-surface-container-lowest', 'text-light-on-surface', 'shadow-sm']) $(id).classList.toggle(c, on);
     $(id).classList.toggle('text-light-on-surface-variant', !on);
@@ -40,15 +41,15 @@ function stopCamera() {
   $('#camera').classList.add('hidden'); say('#scan-label', 'Scan QR');
 }
 // The QR reader is only downloaded when someone scans.
-const reader = () => globalThis.jsQR ? Promise.resolve() : new Promise((ok, fail) => document.body.append(h('script', { src: 'jsqr.js?v=db2c55880e', onload: ok, onerror: () => fail(new Error('The scanner could not be loaded. Check your connection.')) })));
+const reader = () => globalThis.jsQR ? Promise.resolve() : new Promise((ok, fail) => document.body.append(h('script', { src: 'jsqr.js?v=3b0c3b73ca', onload: ok, onerror: () => fail(new Error('The scanner could not be loaded. Check your connection.')) })));
 function readCode(source, width, height) {
   const k = Math.min(1, 1000 / Math.max(width, height)), c = h('canvas'); c.width = Math.round(width * k); c.height = Math.round(height * k);
   const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(source, 0, 0, c.width, c.height);
   return globalThis.jsQR(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height)?.data;
 }
-// A welcome card's code is this page's address with the room and PIN after the #.
+// A welcome card's code is this page's address with the card's secret after the #.
 function cardDetails(text) {
-  try { const p = new URLSearchParams(new URL(text).hash.slice(1)); return p.get('room') && p.get('pin') ? { room: p.get('room'), pin: p.get('pin') } : null; } catch { return null; }
+  try { const p = new URLSearchParams(new URL(text).hash.slice(1)); return p.get('qr') ? { qr: p.get('qr') } : p.get('room') && p.get('pin') ? { room: p.get('room'), pin: p.get('pin') } : null; } catch { return null; }
 }
 async function useCode(text) {
   const card = cardDetails(text);
@@ -215,9 +216,22 @@ async function start() {
   timer = setInterval(() => !document.hidden && refresh().catch(() => {}), 5e3);
 }
 
-$('#staff-link').href = document.body.dataset.staff;
 $('#tab-qr').onclick = () => setTab('qr');
 $('#tab-phone').onclick = () => setTab('phone');
+$('#tab-email').onclick = () => setTab('email');
+let registering = false;
+$('#register-toggle').onclick = (e) => {
+  registering = !registering; say('#verify-error'); show('#register-row', registering, 'grid');
+  e.currentTarget.setAttribute('aria-expanded', registering);
+  say('#register-toggle', registering ? 'I already have a login' : 'First time? Create your login');
+  say('#email-btn', registering ? 'Create login' : 'Sign in');
+};
+$('#email-btn').onclick = (e) => step(e.currentTarget, async () => {
+  const details = { email: $('#email-input').value, password: $('#password-input').value };
+  if (registering) { await api('register', { ...details, room: $('#reg-room').value, pin: $('#reg-pin').value }); await start(); } else await signIn(details);
+  $('#password-input').value = '';
+});
+for (const id of ['#email-input', '#password-input', '#reg-room', '#reg-pin']) $(id).onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#email-btn').click(); } };
 $('#scan-qr-btn').onclick = (e) => step(e.currentTarget, scan);
 $('#qr-file').onchange = (e) => { const file = e.target.files[0]; e.target.value = ''; if (file) step(null, () => readPicture(file)); };
 $('#pin-toggle').onclick = (e) => { const open = $('#pin-row').classList.contains('hidden'); show('#pin-row', open, 'grid'); e.currentTarget.setAttribute('aria-expanded', open); if (open) $('#room-input').focus(); };
@@ -250,7 +264,7 @@ try {
   if (query.get('room')) { $('#room-input').value = query.get('room'); $('#pin-toggle').click(); }
   await start();
   const view = demo?.guests?.find((g) => g.room === query.get('view')); // demo: staff opening a guest's screen
-  if (card && !(me && me.room === card.room.toUpperCase())) await step(null, () => signIn(card));
+  if (card) await step(null, () => signIn(card));
   else if (view && me?.room !== view.room) await step(null, () => signIn(view));
   const wanted = Number(query.get('t'));
   if (wanted && me) await openChat(wanted).catch((e) => toast(e.message));
