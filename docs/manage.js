@@ -1,5 +1,5 @@
-import qrcode from './qr.js';
-import { h, put, icon, api, toast, attempt, modal, closeModal, ask, form, sendOnEnter, control, select, menu, chips, photoPicker, photo, avatar, tile, dur, time, when, now, cap, $, $$ } from './ui.js';
+import qrcode from './qr.js?v=db2c55880e';
+import { h, put, icon, api, toast, attempt, modal, closeModal, ask, form, sendOnEnter, control, select, menu, chips, photoPicker, photo, avatar, tile, dur, time, when, now, cap, $, $$ } from './ui.js?v=db2c55880e';
 
 export const STATUS = { open: 'New', acknowledged: 'Accepted', in_progress: 'In progress', on_hold: 'On hold', resolved: 'Done', closed: 'Closed', cancelled: 'Cancelled' };
 const ROLE = { grm: 'GRM', gre: 'GRE', hod: 'Head of department', staff: 'Staff' };

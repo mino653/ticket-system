@@ -1,6 +1,6 @@
 // The staff board: four columns, a slide-over ticket panel, and live updates.
 // Check-in, closed tickets, reports, team and request types are on the manage page.
-import { h, put, api, net, toast, attempt, sendOnEnter, dur, when, now, cap, $, $$ } from './ui.js';
+import { h, put, api, net, toast, attempt, sendOnEnter, dur, when, now, cap, $, $$ } from './ui.js?v=db2c55880e';
 
 let me = null, demo = null, meta = null, hotel, timer, tickets = [], done = [], responses = [], unread = null, drawn = '', known = null;
 let tabPicked = false, openId = null, openT = null, shownId = null, shownThread = null, pending = null, sig = '', toGuest = true, onPane = 'chat', dragged = null, loadSeq = 0;

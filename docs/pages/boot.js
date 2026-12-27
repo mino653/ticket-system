@@ -1,9 +1,9 @@
 // Runs the whole system in the browser: answers the page's /api calls from a database kept in this browser.
-import { setup } from '../src/db.js';
-import { sqliteAdapter } from '../src/sqlite.js';
-import { createService, AppError } from '../src/service.js';
-import { createRoutes } from '../src/routes.js';
-import { seedDemo } from '../src/seed.js';
+import { setup } from '../src/db.js?v=db2c55880e';
+import { sqliteAdapter } from '../src/sqlite.js?v=db2c55880e';
+import { createService, AppError } from '../src/service.js?v=db2c55880e';
+import { createRoutes } from '../src/routes.js?v=db2c55880e';
+import { seedDemo } from '../src/seed.js?v=db2c55880e';
 
 const SQL = await initSqlJs({ locateFile: (f) => new URL(`vendor/${f}`, import.meta.url).href });
 let raw = new SQL.Database();
@@ -60,4 +60,4 @@ window.fetch = async (input, options = {}) => {
     return reply(JSON.stringify({ error: e instanceof AppError ? e.message : 'Something went wrong. Start the demo again from the account menu.' }), e.status ?? 500, 'application/json');
   }
 };
-await import(`../${document.body.dataset.script}`);
+await import(`../${document.body.dataset.script}?v=db2c55880e`);

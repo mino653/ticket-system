@@ -1,5 +1,5 @@
 // Fills an empty database with a fictional hotel: two weeks of finished tickets and a live floor.
-import { createService } from './service.js';
+import { createService } from './service.js?v=db2c55880e';
 
 export async function seedDemo(db) {
   let clock = Date.now();

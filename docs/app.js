@@ -1,7 +1,7 @@
 // Starts the manage page (check-in, history, reports, team). The board and the guest page have their own scripts.
-import { h, put, icon, api, net, attempt, ask, form, menu, avatar, toast, closeModal, $ } from './ui.js';
+import { h, put, icon, api, net, attempt, ask, form, menu, avatar, toast, closeModal, $ } from './ui.js?v=db2c55880e';
 
-import { staffApp, refresh } from './manage.js';
+import { staffApp, refresh } from './manage.js?v=db2c55880e';
 
 const root = $('#app'), query = new URLSearchParams(location.search);
 let me, hotel, demo, timer;

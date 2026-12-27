@@ -1,6 +1,6 @@
 // The API behind both pages: /api/guest/... and /api/staff/... Each area has its own sign-in, and
 // neither accepts the other's. Used by the server and by the browser-only demo.
-import { AppError } from './service.js';
+import { AppError } from './service.js?v=db2c55880e';
 
 // `sms(number, message)` sends a text message. Without it, guests sign in by QR code or room and PIN.
 export function createRoutes(svc, { sms } = {}) {

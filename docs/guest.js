@@ -1,5 +1,5 @@
 // The guest page: verify the stay (QR card, phone code, or room and PIN), send a request, follow it and chat.
-import { h, put, api, net, toast, attempt, sendOnEnter, when, time, now, $, $$ } from './ui.js';
+import { h, put, api, net, toast, attempt, sendOnEnter, when, time, now, $, $$ } from './ui.js?v=db2c55880e';
 
 let me = null, demo = null, categories = [], timer, seen = '', replies = null, chatId = null, chatSig = '', lastTicket = null;
 const show = (el, on, display = 'flex') => { $(el).classList.toggle('hidden', !on); $(el).classList.toggle(display, on); };
@@ -40,7 +40,7 @@ function stopCamera() {
   $('#camera').classList.add('hidden'); say('#scan-label', 'Scan QR');
 }
 // The QR reader is only downloaded when someone scans.
-const reader = () => globalThis.jsQR ? Promise.resolve() : new Promise((ok, fail) => document.body.append(h('script', { src: 'jsqr.js', onload: ok, onerror: () => fail(new Error('The scanner could not be loaded. Check your connection.')) })));
+const reader = () => globalThis.jsQR ? Promise.resolve() : new Promise((ok, fail) => document.body.append(h('script', { src: 'jsqr.js?v=db2c55880e', onload: ok, onerror: () => fail(new Error('The scanner could not be loaded. Check your connection.')) })));
 function readCode(source, width, height) {
   const k = Math.min(1, 1000 / Math.max(width, height)), c = h('canvas'); c.width = Math.round(width * k); c.height = Math.round(height * k);
   const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(source, 0, 0, c.width, c.height);
