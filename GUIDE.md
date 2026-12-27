@@ -175,7 +175,7 @@ await send('/api/guest/tickets/5', { action: 'comment', note: 'Hello' });
 
 ## Putting it on the internet
 
-Your PC is fine for testing, but guests need a server that is always on, with HTTPS. The [README](README.md) has the two ways: [Railway, in the browser](README.md#put-it-online-from-your-phone-railway) (paid), or [your own Linux server](README.md#put-it-on-a-server).
+Your PC is fine for testing, but guests need a server that is always on, with HTTPS. The [README](README.md) has the ways, including a [free one](README.md#put-it-online-free-render-and-tidb-cloud): [Railway, in the browser](README.md#put-it-online-from-your-phone-railway) (paid), or [your own Linux server](README.md#put-it-on-a-server).
 
 ## If something goes wrong
 

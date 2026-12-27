@@ -15,6 +15,33 @@ The staff board has four columns: New, In Progress, Waiting on Guest and Resolve
 
 **New to servers?** [GUIDE.md](GUIDE.md) sets it up step by step on your own computer and explains the login, sign-up and chat API.
 
+## Put it online free (Render and TiDB Cloud)
+
+[Render](https://render.com) runs the app and [TiDB Cloud](https://tidbcloud.com) holds the data. TiDB works like MySQL. Both have a free plan that asked for no card when this was written (December 2026). Nothing to install.
+
+**1. Database.** Sign up at TiDB Cloud and create a free **Starter** instance. Open it, press **Connect**, then **Generate Password**. Copy the host, user and password; the port is 4000.
+
+**2. Server.** Sign up at Render with GitHub. Choose **New**, **Web Service**, and pick `ticket-system`. Keep **Docker** as the language, pick the **Free** instance type, and the same region as your database.
+
+**3. Settings.** Add these environment variables, with your own values, then create the service:
+
+```
+DATABASE_URL=mysql://USER:PASSWORD@HOST:4000/test
+DB_SSL=1
+TRUST_PROXY=1
+ADMIN_EMAIL=you@yourhotel.com
+ADMIN_PASSWORD=choose-a-password
+HOTEL_NAME=Veranda Residences
+```
+
+**4. First sign-in.** When the log says `Hotel tickets is running`, open your Render address with `/staff` at the end. Change your password, then delete `ADMIN_PASSWORD` from the variables. Guests use the same address with `/guest`.
+
+What free means here:
+
+- The server sleeps after 15 minutes with no visitors. The next visit takes about a minute to wake it.
+- While it sleeps, overdue alerts and automatic closing wait until it wakes.
+- Render says free services are not for production. Use it to try the system with real people, and move to a paid plan or your own server before relying on it.
+
 ## Put it online from your phone (Railway)
 
 No server to look after. [Railway](https://railway.com) runs the app and the MySQL database, with HTTPS. It is a paid service: check [its prices](https://railway.com/pricing) first.
