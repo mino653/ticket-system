@@ -15,28 +15,32 @@ The staff board has four columns: New, In Progress, Waiting on Guest and Resolve
 
 **New to servers?** [GUIDE.md](GUIDE.md) sets it up step by step on your own computer and explains the login, sign-up and chat API.
 
-## Try it with real people, free (Codespaces and TiDB Cloud)
+## Put it online free on Google (AI Studio and TiDB Cloud)
 
-[GitHub Codespaces](https://codespaces.new/mino653/ticket-system) runs the app and [TiDB Cloud](https://tidbcloud.com) holds the data, so it survives restarts. TiDB works like MySQL. Nothing to install. It stays online only while the codespace is running.
+[Google AI Studio](https://aistudio.google.com) can publish an app to Google's servers without a payment card, and [TiDB Cloud](https://tidbcloud.com) holds the data (it works like MySQL). Nothing to install. These steps have not been tried on either service yet.
 
 **1. Database.** Sign up at TiDB Cloud and create a free **Starter** instance. Open it, press **Connect**, then **Generate Password**. Copy the host, user and password; the port is 4000.
 
-**2. Server.** Open your codespace. In the terminal, press **Ctrl + C** to stop the demo, then run these with your own values:
+**2. Import.** Sign in to AI Studio with a personal Gmail account. Open **Build**, press **+** in the prompt box, choose **Import from GitHub** and pick `ticket-system`. Then tell it: *Run this existing Node server with npm start. Do not rewrite the code.*
 
-```sh
-git pull
-export DATABASE_URL='mysql://USER:PASSWORD@HOST:4000/test' DB_SSL=1 TRUST_PROXY=1
-export ADMIN_EMAIL='you@yourhotel.com' ADMIN_PASSWORD='choose-a-password' HOTEL_NAME='Veranda Residences'
-npm start
+**3. Settings.** In **Settings**, **Secrets**, add these with your own values:
+
+```
+DATABASE_URL=mysql://USER:PASSWORD@HOST:4000/test
+DB_SSL=1
+TRUST_PROXY=1
+ADMIN_EMAIL=you@yourhotel.com
+ADMIN_PASSWORD=choose-a-password
+HOTEL_NAME=Veranda Residences
 ```
 
-**3. Share it.** Open the **Ports** tab, right-click port 3000, choose **Port Visibility**, then **Public**, and copy the address. Staff add `/staff` to it and guests add `/guest`.
+**4. Publish.** Press **Publish**. Add `/staff` to the address for the team and `/guest` for guests.
 
-What to expect:
+What to know:
 
-- A codespace stops after about 30 minutes without use. Start it again, repeat the commands in step 2, and set the port to Public again.
-- Codespaces gives a limited number of free hours each month.
-- It is for trying the system out, not for running a hotel around the clock.
+- If the log says `Set DATABASE_URL`, the secrets did not reach the server. Other AI Studio users have reported this.
+- The app sleeps when nobody is using it and wakes on the next visit. Overdue alerts wait while it sleeps.
+- Google can refuse free publishing to work or school accounts, and to some other accounts.
 
 ## Put it online from your phone (Railway)
 
