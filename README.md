@@ -15,32 +15,28 @@ The staff board has four columns: New, In Progress, Waiting on Guest and Resolve
 
 **New to servers?** [GUIDE.md](GUIDE.md) sets it up step by step on your own computer and explains the login, sign-up and chat API.
 
-## Put it online free (Render and TiDB Cloud)
+## Try it with real people, free (Codespaces and TiDB Cloud)
 
-[Render](https://render.com) runs the app and [TiDB Cloud](https://tidbcloud.com) holds the data. TiDB works like MySQL. Both have a free plan that asked for no card when this was written (December 2026). Nothing to install.
+[GitHub Codespaces](https://codespaces.new/mino653/ticket-system) runs the app and [TiDB Cloud](https://tidbcloud.com) holds the data, so it survives restarts. TiDB works like MySQL. Nothing to install. It stays online only while the codespace is running.
 
 **1. Database.** Sign up at TiDB Cloud and create a free **Starter** instance. Open it, press **Connect**, then **Generate Password**. Copy the host, user and password; the port is 4000.
 
-**2. Server.** Sign up at Render with GitHub. Choose **New**, **Web Service**, and pick `ticket-system`. Keep **Docker** as the language, pick the **Free** instance type, and the same region as your database.
+**2. Server.** Open your codespace. In the terminal, press **Ctrl + C** to stop the demo, then run these with your own values:
 
-**3. Settings.** Add these environment variables, with your own values, then create the service:
-
-```
-DATABASE_URL=mysql://USER:PASSWORD@HOST:4000/test
-DB_SSL=1
-TRUST_PROXY=1
-ADMIN_EMAIL=you@yourhotel.com
-ADMIN_PASSWORD=choose-a-password
-HOTEL_NAME=Veranda Residences
+```sh
+git pull
+export DATABASE_URL='mysql://USER:PASSWORD@HOST:4000/test' DB_SSL=1 TRUST_PROXY=1
+export ADMIN_EMAIL='you@yourhotel.com' ADMIN_PASSWORD='choose-a-password' HOTEL_NAME='Veranda Residences'
+npm start
 ```
 
-**4. First sign-in.** When the log says `Hotel tickets is running`, open your Render address with `/staff` at the end. Change your password, then delete `ADMIN_PASSWORD` from the variables. Guests use the same address with `/guest`.
+**3. Share it.** Open the **Ports** tab, right-click port 3000, choose **Port Visibility**, then **Public**, and copy the address. Staff add `/staff` to it and guests add `/guest`.
 
-What free means here:
+What to expect:
 
-- The server sleeps after 15 minutes with no visitors. The next visit takes about a minute to wake it.
-- While it sleeps, overdue alerts and automatic closing wait until it wakes.
-- Render says free services are not for production. Use it to try the system with real people, and move to a paid plan or your own server before relying on it.
+- A codespace stops after about 30 minutes without use. Start it again, repeat the commands in step 2, and set the port to Public again.
+- Codespaces gives a limited number of free hours each month.
+- It is for trying the system out, not for running a hotel around the clock.
 
 ## Put it online from your phone (Railway)
 
