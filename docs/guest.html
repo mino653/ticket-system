@@ -12,7 +12,7 @@
 <body data-page="guest" data-script="guest.js" data-guest="guest.html" data-staff="staff.html" data-manage="manage.html" class="bg-light-surface text-light-on-surface font-body antialiased">
   <div class="min-h-screen flex flex-col">
     <header class="border-b border-light-outline-variant bg-light-surface">
-      <div class="max-w-6xl mx-auto px-lg lg:px-2xl py-lg flex items-center justify-between gap-lg">
+      <div class="max-w-3xl mx-auto px-lg lg:px-2xl py-lg flex items-center justify-between gap-lg">
         <div class="flex items-center gap-md">
           <div class="w-10 h-10 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
             <span class="material-symbols-outlined text-[22px]" aria-hidden="true">villa</span>
@@ -35,40 +35,10 @@
       </div>
     </header>
 
-    <main class="flex-1 w-full max-w-6xl mx-auto px-lg lg:px-2xl py-2xl lg:py-3xl">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-2xl lg:gap-3xl items-start">
-        <section class="lg:col-span-5 flex flex-col gap-xl">
-          <div class="flex flex-col gap-md">
-            <h1 class="font-headline text-display-lg-mobile lg:text-display-lg text-light-on-surface text-balance">Something not quite right in your apartment?</h1>
-            <p class="font-body text-body-lg text-light-on-surface-variant text-pretty max-w-prose">Scan the QR code in your stay or verify with your phone number — our on-site concierge and maintenance team will take care of it right away.</p>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-md">
-            <article class="bg-light-surface-container-low border border-light-outline-variant rounded-lg p-xl flex items-start gap-md">
-              <div class="w-10 h-10 rounded-full bg-light-surface-container-lowest border border-light-outline-variant flex items-center justify-center shrink-0 text-light-primary">
-                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">schedule</span>
-              </div>
-              <div class="flex flex-col gap-xs">
-                <h2 class="font-body text-title-md text-light-on-surface">Average response in 15 mins</h2>
-                <p class="font-body text-body-md text-light-on-surface-variant text-balance">Our on-site team monitors requests around the clock.</p>
-              </div>
-            </article>
-            <article class="bg-light-surface-container-low border border-light-outline-variant rounded-lg p-xl flex items-start gap-md">
-              <div class="w-10 h-10 rounded-full bg-light-surface-container-lowest border border-light-outline-variant flex items-center justify-center shrink-0 text-light-secondary">
-                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">lock_person</span>
-              </div>
-              <div class="flex flex-col gap-xs">
-                <h2 class="font-body text-title-md text-light-on-surface">Entry only with your permission</h2>
-                <p class="font-body text-body-md text-light-on-surface-variant text-balance">Choose whether staff may enter while you’re away or knock first.</p>
-              </div>
-            </article>
-          </div>
-          <div class="p-lg rounded-md bg-light-surface-container border border-light-outline-variant flex items-center gap-md">
-            <span class="material-symbols-outlined text-[20px] text-light-primary shrink-0" aria-hidden="true">support_agent</span>
-            <p class="font-body text-body-md text-light-on-surface">Locked out or dealing with an active water leak? Call Front Desk immediately at <span class="font-mono text-mono-md tabular-nums">+1 (415) 555-0194</span>.</p>
-          </div>
-        </section>
-
-        <section class="lg:col-span-7 flex flex-col gap-xl">
+    <main class="flex-1 w-full max-w-3xl mx-auto px-lg lg:px-2xl py-2xl">
+      <h1 class="sr-only">Report an apartment issue</h1>
+      <div class="flex flex-col gap-2xl">
+        <section class="flex flex-col gap-xl">
           <div id="ticket-form-card" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-xl lg:p-2xl shadow-sm">
             <form id="guest-ticket-form" class="flex flex-col gap-xl" novalidate>
               <div class="flex items-center justify-between gap-md border-b border-light-outline-variant pb-lg">

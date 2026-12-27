@@ -122,7 +122,6 @@ On the board, **Waiting on Guest** holds every ticket that is on hold, and the c
 ## Limits to know about
 
 - The guest page offers six of the request types (the names are in `public/guest.html`). Renaming one of them in **Request types** hides its button.
-- The guest page's front desk number and "15 mins" promise are fixed text in `public/guest.html`: change them to your own.
 - Guests can't attach photos on the new guest page.
 - The board's category buttons are fixed to four request types (in `public/staff.html`). **Internal** switches to staff-only tickets.
 - Alerts show inside the staff pages while they are open. SMS, WhatsApp and email are not connected for alerts; `notify` in `src/service.js` is the one place to add them.
