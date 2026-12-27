@@ -5,7 +5,7 @@
 //
 // With your own database, first set STAFF_EMAIL and STAFF_PASSWORD to your manager (GRM) account.
 const BASE = process.env.BASE ?? 'http://localhost:3000';
-const EMAIL = process.env.STAFF_EMAIL ?? 'meera@demo.hotel';
+const EMAIL = process.env.STAFF_EMAIL ?? 'elena@demo.hotel';
 const PASSWORD = process.env.STAFF_PASSWORD ?? 'demo1234';
 
 const hide = (o) => JSON.stringify(o, (k, v) => (k === 'password' ? '••••' : v));

@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node src/server.js",
     "demo": "node --disable-warning=ExperimentalWarning src/demo.js",
-    "build:css": "tailwindcss -c tailwind.config.js -i styles/guest.css -o public/guest.css --minify",
+    "build:css": "tailwindcss -c tailwind.config.js -i styles/veranda.css -o public/veranda.css --minify",
     "build:pages": "node scripts/build-pages.js",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js",
     "test:mysql": "node --test test/*.test.js"

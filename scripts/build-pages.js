@@ -9,11 +9,12 @@ cpSync(`${root}public`, out, { recursive: true });
 for (const f of ['db.js', 'sqlite.js', 'service.js', 'routes.js', 'seed.js']) cpSync(`${root}src/${f}`, `${out}src/${f}`);
 cpSync(`${root}pages`, `${out}pages`, { recursive: true });
 
-for (const name of ['guest', 'staff']) {
-  const page = readFileSync(`${root}public/${name}.html`, 'utf8')
-    .replace(/<script type="module" src="(app|guest)\.js"><\/script>/, `<script type="importmap">{"imports":{"node:crypto":"./pages/node-shims.js"}}</script>\n<script src="pages/vendor/sql-wasm-browser.js"></script>\n<script type="module" src="pages/boot.js"></script>`)
+for (const name of ['guest', 'staff', 'manage']) {
+  const source = readFileSync(`${root}public/${name}.html`, 'utf8'), script = /<script type="module" src="(app|guest|staff)\.js"><\/script>/.exec(source);
+  const page = source
+    .replace(script?.[0], `<script type="importmap">{"imports":{"node:crypto":"./pages/node-shims.js"}}</script>\n<script src="pages/vendor/sql-wasm-browser.js"></script>\n<script type="module" src="pages/boot.js"></script>`)
     .replace('<div id="app"></div>', '<div id="app"><p class="loading">Opening…</p></div>')
-    .replace('data-guest="guest" data-staff="staff"', 'data-guest="guest.html" data-staff="staff.html"');
+    .replace('data-guest="guest" data-staff="staff" data-manage="manage"', `data-script="${script?.[1]}.js" data-guest="guest.html" data-staff="staff.html" data-manage="manage.html"`);
   if (!['pages/boot.js', 'data-staff="staff.html"'].every((x) => page.includes(x))) throw new Error(`public/${name}.html no longer has the expected markup`);
   writeFileSync(`${out}${name}.html`, page);
 }

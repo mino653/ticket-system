@@ -7,9 +7,9 @@
 <title>Report an Issue — Veranda Residences</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/symbols.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="guest.css">
+<link rel="stylesheet" href="veranda.css">
 </head>
-<body data-page="guest" data-guest="guest.html" data-staff="staff.html" class="bg-light-surface text-light-on-surface font-body antialiased">
+<body data-page="guest" data-script="guest.js" data-guest="guest.html" data-staff="staff.html" data-manage="manage.html" class="bg-light-surface text-light-on-surface font-body antialiased">
   <div class="min-h-screen flex flex-col">
     <header class="border-b border-light-outline-variant bg-light-surface">
       <div class="max-w-6xl mx-auto px-lg lg:px-2xl py-lg flex items-center justify-between gap-lg">
@@ -118,10 +118,10 @@
                   <video id="camera" class="hidden w-full max-h-64 rounded-md bg-light-inverse-surface object-cover" muted playsinline aria-label="Camera view"></video>
                   <div class="flex flex-wrap gap-x-lg gap-y-sm">
                     <label class="font-body text-label-md text-light-primary hover:underline cursor-pointer self-start inline-flex items-center gap-xs focus-within:underline"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">upload</span>Use a picture of the card<input id="qr-file" type="file" accept="image/*" class="sr-only"></label>
-                    <button type="button" id="pin-toggle" class="font-body text-label-md text-light-primary hover:underline cursor-pointer self-start" aria-expanded="false" aria-controls="pin-row">Type room number and PIN instead</button>
+                    <button type="button" id="pin-toggle" class="font-body text-label-md text-light-primary hover:underline cursor-pointer self-start" aria-expanded="false" aria-controls="pin-row">Type apartment number and PIN instead</button>
                   </div>
                   <div id="pin-row" class="hidden grid-cols-1 sm:grid-cols-12 gap-sm items-end pt-sm border-t border-light-outline-variant">
-                    <label class="sm:col-span-4 flex flex-col gap-xs"><span class="font-body text-label-md text-light-on-surface">Room number</span><input id="room-input" type="text" maxlength="20" autocomplete="off" class="w-full px-lg py-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface placeholder:text-light-on-surface-variant font-mono text-mono-md focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none"></label>
+                    <label class="sm:col-span-4 flex flex-col gap-xs"><span class="font-body text-label-md text-light-on-surface">Apartment number</span><input id="room-input" type="text" maxlength="20" autocomplete="off" class="w-full px-lg py-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface placeholder:text-light-on-surface-variant font-mono text-mono-md focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none"></label>
                     <label class="sm:col-span-4 flex flex-col gap-xs"><span class="font-body text-label-md text-light-on-surface">6-digit PIN</span><input id="pin-input" type="text" inputmode="numeric" maxlength="6" autocomplete="off" class="w-full px-lg py-sm rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface placeholder:text-light-on-surface-variant font-mono text-mono-md focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none"></label>
                     <button type="button" id="pin-btn" class="sm:col-span-4 px-lg py-sm rounded-md bg-light-primary text-light-on-primary hover:bg-light-tertiary font-body text-label-lg transition-colors duration-state-change ease-state-change cursor-pointer">Verify</button>
                   </div>
@@ -148,7 +148,7 @@
                 <p id="verify-error" class="empty:hidden font-body text-label-lg text-light-error" role="alert"></p>
                 <div id="demo-help" class="hidden flex-wrap items-center gap-sm font-body text-body-md text-light-on-surface-variant">
                   <span>Demo:</span>
-                  <button type="button" id="demo-btn" class="font-body text-label-lg text-light-primary hover:underline cursor-pointer">Verify as the guest in room 412</button>
+                  <button type="button" id="demo-btn" class="font-body text-label-lg text-light-primary hover:underline cursor-pointer">Verify as the guest in apartment 4B</button>
                 </div>
               </div>
 

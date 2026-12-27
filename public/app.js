@@ -1,7 +1,7 @@
-// Starts the staff page. The guest page has its own script, guest.js.
+// Starts the manage page (check-in, history, reports, team). The board and the guest page have their own scripts.
 import { h, put, icon, api, net, attempt, ask, form, menu, avatar, toast, closeModal, $ } from './ui.js';
 
-import { staffApp, refresh } from './staff.js';
+import { staffApp, refresh } from './manage.js';
 
 const root = $('#app'), query = new URLSearchParams(location.search);
 let me, hotel, demo, timer;
@@ -43,7 +43,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && me
 try {
   // The demo signs in by itself. The live system always asks.
   if (!await start()) {
-    const a = demo?.staff.find((x) => x.as === (query.get('as') ?? 'gre'));
+    const a = demo?.staff.find((x) => x.as === (query.get('as') ?? 'grm'));
     if (a) await enter(a); else login();
   }
 } catch (e) { put(root, h('div', { class: 'login' }, h('div', { class: 'panel' }, h('p', {}, e.message), h('button', { class: 'primary', onclick: () => location.reload() }, 'Try again')))); }

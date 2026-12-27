@@ -10,7 +10,7 @@ Use this on a computer that isn't yours. It needs only your GitHub account.
 2. Open https://codespaces.new/mino653/ticket-system, sign in and click **Create codespace**.
 3. Wait a few minutes. The server installs and starts by itself.
 4. The app opens in a new tab. If the browser blocks it, open the **Ports** tab at the bottom and click the globe icon next to port 3000.
-5. Add `/staff` or `/guest` to the end of the address to switch screens.
+5. Add `/staff` (the board), `/manage` (check-in and settings) or `/guest` to the end of the address to switch screens.
 
 To try the API, open a second terminal there and run `node examples/try-api.mjs`.
 The address works only for you while signed in. Data is reset whenever the server restarts.
@@ -115,7 +115,7 @@ It tidies up after itself, but a cancelled test ticket, a checked-out test guest
 | Who | Request | Send |
 |---|---|---|
 | Staff | `POST /api/staff/login` | `{"email": "...", "password": "..."}` |
-| Guest | `POST /api/guest/login` | `{"room": "305", "pin": "123456"}` |
+| Guest | `POST /api/guest/login` | `{"room": "4B", "pin": "123456"}` |
 | Guest, by phone | `POST /api/guest/code`, then `POST /api/guest/login` | `{"phone": "9876543210"}`, then `{"phone": "9876543210", "code": "1234"}` |
 | Either | `GET /api/staff/me` or `/api/guest/me` | nothing: tells you who is signed in |
 | Either | `POST /api/staff/logout` or `/api/guest/logout` | `{}` |
@@ -156,7 +156,7 @@ const send = (path, body) => fetch(path, {
   body: JSON.stringify(body),
 }).then((r) => r.json());
 
-await send('/api/guest/login', { room: '305', pin: '123456' });
+await send('/api/guest/login', { room: '4B', pin: '123456' });
 await send('/api/guest/tickets/5', { action: 'comment', note: 'Hello' });
 ```
 
@@ -168,9 +168,9 @@ await send('/api/guest/tickets/5', { action: 'comment', note: 'Hello' });
 | Login | `src/service.js` | `staffLogin`, `guestLogin` |
 | Sign-up | `src/service.js` | `insertUser`, `checkIn` |
 | Chat | `src/service.js` | `case 'comment'` |
-| Staff login screen | `public/app.js` | `function login` |
+| Staff login screen | `public/staff.js`, `public/app.js` | `signIn`, `function login` |
 | Guest page | `public/guest.html`, `public/guest.js` | `Verifying the stay`, `send`, `fillChat` |
-| Staff chat box | `public/staff.js` | `function composer` |
+| Staff chat box | `public/staff.js` | `drawer-note-form` |
 | Database tables | `src/db.js` | |
 
 ## Putting it on the internet

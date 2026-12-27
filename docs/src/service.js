@@ -2,7 +2,7 @@
 import { randomBytes, randomInt, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
 
 export const PRIORITY_FACTOR = { urgent: 0.5, high: 0.75, normal: 1, low: 2 };
-export const HOLD_REASONS = ['Guest asked us to come later', 'Do not disturb', 'Waiting for parts', 'Waiting for a vendor', 'Waiting for approval'];
+export const HOLD_REASONS = ['Waiting for guest reply', 'Guest asked us to come later', 'Do not disturb', 'Waiting for parts', 'Waiting for a vendor', 'Waiting for approval'];
 // Share of resolution TAT used -> who is alerted.
 export const ESCALATION = [
   { at: 0.75, to: ['assignee', 'desk'], text: 'is due soon' },
@@ -35,12 +35,12 @@ const hashSecret = (s) => { const salt = randomBytes(16).toString('hex'); return
 const checkSecret = (s, stored) => { const [salt, hash] = stored.split(':'); return timingSafeEqual(scryptSync(s, salt, 32), Buffer.from(hash, 'hex')); };
 const DUMMY = hashSecret('no such account'); // keeps timing equal for unknown logins
 
-export const code = (t) => `${t.kind === 'guest' ? 'G' : 'I'}-${1000 + t.id}`;
+export const code = (t) => `${t.kind === 'guest' ? 'VR' : 'INT'}-${1000 + t.id}`;
 export const usedMs = (t, now) => t.used_ms + (t.clock_since == null ? 0 : Math.max(0, now - t.clock_since));
 
 // Reads run directly on the database. Everything that writes runs in one transaction, so a ticket,
 // its history and its alerts are saved together or not at all.
-const READS = ['whoami', 'list', 'detail', 'photo', 'meta', 'alerts', 'report', 'reportCsv', 'stays', 'users', 'settings', 'hasUsers'];
+const READS = ['whoami', 'list', 'summary', 'detail', 'photo', 'meta', 'alerts', 'report', 'reportCsv', 'stays', 'users', 'settings', 'hasUsers'];
 const WRITES = ['staffLogin', 'guestLogin', 'guestCode', 'logout', 'create', 'act', 'sweep', 'readAlerts', 'checkIn', 'stayAction', 'addUser', 'insertUser', 'userAction', 'changePassword', 'saveCategory', 'saveSettings'];
 
 export function createService(db, { now = Date.now } = {}) {
@@ -133,12 +133,12 @@ function rules(q, now, attempts) {
       await run('DELETE FROM login_codes WHERE phone = ?', key); // each code works once
       return await openSession('guest', row.stay_id, 24 * 14);
     }
-    room = text(room, 'Room number', 20).toUpperCase(); pin = text(pin, 'PIN', 20);
+    room = text(room, 'Apartment number', 20).toUpperCase(); pin = text(pin, 'PIN', 20);
     const s = await guard(`g|${room}`, ip, async () => {
       const row = await get('SELECT * FROM stays WHERE room = ? AND checked_out_at IS NULL', room);
       return checkSecret(pin, row?.pin ?? DUMMY) && row;
     });
-    if (!s) fail(401, 'Room number or PIN is incorrect. The front desk can give you a new PIN.');
+    if (!s) fail(401, 'Apartment number or PIN is incorrect. The front desk can give you a new PIN.');
     return await openSession('guest', s.id, 24 * 14);
   }
   async function whoami(token) {
@@ -235,17 +235,31 @@ function rules(q, now, attempts) {
     await load(me, e.ticket_id); // refuses if this person may not see the ticket
     return e.photo;
   }
-  async function list(me, { view: tab = 'open', q } = {}) {
+  // Which tickets this person may see, as SQL.
+  function scope(me) {
     const where = [], args = [];
     const add = (sql, ...a) => { where.push(sql); args.push(...a); };
     if (me.kind === 'guest') add("t.kind = 'guest' AND t.stay_id = ?", me.stay_id);
-    else {
-      if (me.role === 'gre') add("(t.kind = 'guest' OR t.dept_id = ? OR t.requester_id = ?)", me.dept_id, me.id);
-      else if (me.role !== 'grm') add('(t.dept_id = ? OR t.requester_id = ?)', me.dept_id, me.id);
+    else if (me.role === 'gre') add("(t.kind = 'guest' OR t.dept_id = ? OR t.requester_id = ?)", me.dept_id, me.id);
+    else if (me.role !== 'grm') add('(t.dept_id = ? OR t.requester_id = ?)', me.dept_id, me.id);
+    return { where, args, add };
+  }
+  // For the board: what was finished since `since` (the viewer's midnight), and how fast tickets were accepted this week.
+  async function summary(me, { since } = {}) {
+    const from = Number(since) || now() - 86400e3, query = (sql, a) => { const s = scope(me); s.add(sql, a); return { where: s.where.join(' AND '), args: s.args }; };
+    const done = query("t.status IN ('resolved','closed') AND t.resolved_at >= ?", from), seen = query('t.responded_at >= ?', now() - 7 * 86400e3);
+    return {
+      done: (await all(`${SELECT} WHERE ${done.where} ORDER BY t.resolved_at DESC LIMIT 100`, ...done.args)).map((t) => view(me, t)),
+      responses: (await all(`SELECT t.kind, t.responded_at - t.created_at AS ms FROM tickets t WHERE ${seen.where}`, ...seen.args)).map((r) => [r.kind, Number(r.ms)]),
+    };
+  }
+  async function list(me, { view: tab = 'open', q } = {}) {
+    const { where, args, add } = scope(me);
+    if (me.kind !== 'guest') {
       if (tab === 'closed') add("t.status IN ('closed','cancelled')");
       else add("t.status NOT IN ('closed','cancelled')");
       if (q) {
-        const m = /^[gi]-(\d+)$/i.exec(q.trim());
+        const m = /^(?:vr|int)-(\d+)$/i.exec(q.trim());
         if (m) add('t.id = ?', Number(m[1]) - 1000);
         else { const like = `%${q.trim().replace(/[!%_]/g, '!$&')}%`; add("(t.title LIKE ? ESCAPE '!' OR t.location LIKE ? ESCAPE '!' OR s.guest_name LIKE ? ESCAPE '!')", like, like, like); }
       }
@@ -279,7 +293,7 @@ function rules(q, now, attempts) {
     let stay = null, location;
     if (kind === 'guest') {
       stay = await get('SELECT * FROM stays WHERE id = ? AND checked_out_at IS NULL', me.kind === 'guest' ? me.stay_id : Number(b.stay_id) || 0) ?? fail(400, 'Choose a guest who is checked in.');
-      location = `Room ${stay.room}`;
+      location = `Apt ${stay.room}`;
     } else location = text(b.location, 'Location', 80);
     let priority = (me.kind === 'staff' && b.priority) || (stay?.vip ? 'high' : 'normal');
     if (me.kind === 'guest' && b.urgency != null) {
@@ -377,7 +391,7 @@ function rules(q, now, attempts) {
       case 'comment': {
         const shared = me.kind === 'guest' || (t.kind === 'guest' && b.to_guest === true);
         await log(t, me, 'comment', note, shared, photo);
-        await notify(t, ['assignee', 'requester', ...(me.kind === 'guest' ? ['desk'] : [])], me.kind === 'guest' ? 'has a new message from the guest' : 'has a new note', me);
+        await notify(t, ['assignee', 'requester', ...(me.kind === 'guest' ? ['desk', 'grm'] : [])], me.kind === 'guest' ? 'has a new message from the guest' : 'has a new note', me);
       }
     }
     return { id: t.id };
@@ -461,10 +475,10 @@ function rules(q, now, attempts) {
   const stays = async (me) => { need(me, 'gre', 'grm'); return (await all(`SELECT s.id, s.room, s.guest_name, s.vip, s.phone, s.checked_in_at, (SELECT count(*) FROM tickets t WHERE t.stay_id = s.id AND t.status IN ${LIVE}) AS open_tickets FROM stays s WHERE checked_out_at IS NULL`)).sort((a, b) => a.room.localeCompare(b.room, 'en', { numeric: true })); };
   async function checkIn(me, b) {
     need(me, 'gre', 'grm');
-    const room = text(b.room, 'Room number', 20).toUpperCase(), name = text(b.guest_name, 'Guest name', 100), pin = newPin();
+    const room = text(b.room, 'Apartment number', 20).toUpperCase(), name = text(b.guest_name, 'Guest name', 100), pin = newPin();
     const phone = text(b.phone, 'Mobile number', 30, false) ? phoneKey(b.phone) ?? fail(400, 'Enter a full mobile number, or leave it empty.') : null;
-    if (await get('SELECT 1 FROM stays WHERE room = ? AND checked_out_at IS NULL', room)) fail(409, `Room ${room} is occupied. Check out the current guest first.`);
-    const id = (await unique(run('INSERT INTO stays (room, guest_name, vip, pin, checked_in_at, phone) VALUES (?,?,?,?,?,?)', room, name, b.vip ? 1 : 0, hashSecret(pin), now(), phone), `Room ${room} is occupied. Check out the current guest first.`)).id;
+    if (await get('SELECT 1 FROM stays WHERE room = ? AND checked_out_at IS NULL', room)) fail(409, `Apt ${room} is occupied. Check out the current guest first.`);
+    const id = (await unique(run('INSERT INTO stays (room, guest_name, vip, pin, checked_in_at, phone) VALUES (?,?,?,?,?,?)', room, name, b.vip ? 1 : 0, hashSecret(pin), now(), phone), `Apt ${room} is occupied. Check out the current guest first.`)).id;
     return { id, room, pin, guest_name: name };
   }
   async function stayAction(me, id, b) {
@@ -529,5 +543,5 @@ function rules(q, now, attempts) {
   }
   async function hasUsers() { return !!await get('SELECT 1 AS yes FROM users LIMIT 1'); }
 
-  return { staffLogin, guestLogin, guestCode, whoami, logout, list, detail, photo, create, act, meta, sweep, alerts, readAlerts, report, reportCsv, stays, checkIn, stayAction, users, addUser, insertUser, userAction, changePassword, saveCategory, settings, saveSettings, hasUsers };
+  return { staffLogin, guestLogin, guestCode, whoami, logout, list, summary, detail, photo, create, act, meta, sweep, alerts, readAlerts, report, reportCsv, stays, checkIn, stayAction, users, addUser, insertUser, userAction, changePassword, saveCategory, settings, saveSettings, hasUsers };
 }

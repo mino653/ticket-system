@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>Staff tickets</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-page="staff" data-script="app.js" data-guest="guest.html" data-staff="staff.html" data-manage="manage.html">
+<div id="app"><p class="loading">Opening…</p></div>
+<dialog id="drawer" class="drawer"></dialog>
+<dialog id="dialog"></dialog>
+<div id="toast" popover="manual" role="status"></div>
+<noscript>This page needs JavaScript.</noscript>
+<script type="importmap">{"imports":{"node:crypto":"./pages/node-shims.js"}}</script>
+<script src="pages/vendor/sql-wasm-browser.js"></script>
+<script type="module" src="pages/boot.js"></script>
+</body>
+</html>

@@ -17,7 +17,7 @@ function drawStay() {
   show('#panel-qr', !me && !phone);
   show('#panel-phone', !me && phone);
   show('#demo-help', !me && !!demo);
-  if (me) { say('#verified-title', `Verified · Room ${me.room}, ${me.name}`); say('#verify-note'); say('#verify-error'); say('#form-error'); stopCamera(); }
+  if (me) { say('#verified-title', `Verified · Apt ${me.room}, ${me.name}`); say('#verify-note'); say('#verify-error'); say('#form-error'); stopCamera(); }
 }
 function setTab(mode) {
   for (const [id, on] of [['#tab-qr', mode === 'qr'], ['#tab-phone', mode === 'phone']]) {
@@ -58,7 +58,7 @@ async function useCode(text) {
 async function scan() {
   if (stream) return stopCamera();
   await reader();
-  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); } catch { throw new Error('No camera could be opened. Use a picture of the card, or type the room number and PIN.'); }
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); } catch { throw new Error('No camera could be opened. Use a picture of the card, or type the apartment number and PIN.'); }
   const video = $('#camera'); video.srcObject = stream; video.classList.remove('hidden'); await video.play(); say('#scan-label', 'Stop camera');
   const look = () => {
     if (!stream) return;
@@ -101,7 +101,7 @@ async function send(e) {
     const long = text.length > 60 || text.includes('\n');
     const t = await api('tickets', { category_id: category.id, title: long ? `${text.split('\n')[0].slice(0, 57)}…` : text, details: long ? text : '', urgency: urgency.dataset.urgency, entry_ok: entry });
     lastTicket = t.id;
-    say('#confirm-ticket-id', t.code); say('#confirm-unit', `Room ${me.room}`);
+    say('#confirm-ticket-id', t.code); say('#confirm-unit', `Apt ${me.room}`);
     say('#confirm-category', type.textContent.replace($('.material-symbols-outlined', type).textContent, '').trim());
     say('#confirm-urgency', urgency.firstElementChild.textContent); say('#confirm-entry', entry ? 'Permission granted' : 'Knock / call first');
     show('#ticket-form-card', false, 'block'); show('#confirmation-card', true); $('#confirm-title').focus();

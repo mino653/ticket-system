@@ -16,7 +16,7 @@ const light = {
 const type = (size, lineHeight, letterSpacing, fontWeight) => [size, { lineHeight, letterSpacing, fontWeight }];
 
 export default {
-  content: ['./public/guest.html', './public/guest.js'],
+  content: ['./public/guest.html', './public/guest.js', './public/staff.html', './public/staff.js'],
   darkMode: 'class',
   plugins: [forms, containerQueries],
   theme: {

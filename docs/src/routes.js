@@ -14,6 +14,7 @@ export function createRoutes(svc, { sms } = {}) {
   ];
   // The service checks the role (GRE, GRM, head of department) for each of these.
   const staff = [...both,
+    ['GET', /^summary$/, ({ me, query }) => svc.summary(me, query)],
     ['GET', /^alerts$/, ({ me }) => svc.alerts(me)],
     ['POST', /^alerts$/, ({ me }) => svc.readAlerts(me)],
     ['GET', /^report$/, async ({ me, query }) => { const { rows, ...r } = await svc.report(me, query); return r; }],
@@ -37,7 +38,7 @@ export function createRoutes(svc, { sms } = {}) {
     if (!area) throw new AppError(404, 'Not found.');
     if (method === 'POST' && rest === 'login') return { session: await (area === 'staff' ? svc.staffLogin : svc.guestLogin)(body, ip), data: {} };
     if (method === 'POST' && area === 'guest' && rest === 'code') {
-      if (!sms && !demo) throw new AppError(503, 'Codes by text message are not set up here. Use the QR code on your welcome card, or your room number and PIN.');
+      if (!sms && !demo) throw new AppError(503, 'Codes by text message are not set up here. Use the QR code on your welcome card, or your apartment number and PIN.');
       const { phone, code } = await svc.guestCode(body, ip);
       // The demo sends nothing and shows the code on the screen instead.
       if (demo) { if (!code) throw new AppError(404, 'No demo guest has that number. Try +1 (415) 555-0142.'); return { data: { demoCode: code } }; }

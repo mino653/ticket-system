@@ -2,12 +2,14 @@
 
 Guests ask for something from their phone. The right department sees it at once, does it, and the guest can follow along and reply.
 
-There are two pages, each with its own sign-in:
+There are two main pages, each with its own sign-in:
 
 | Page | Address | Who | Sign-in |
 |---|---|---|---|
-| Guest | `/guest` | Guests in house | QR code on their welcome card, a code sent to their phone, or room number and PIN |
-| Staff | `/staff` | Departments, guest relations (GRE) and managers (GRM) | Work email and password |
+| Guest | `/guest` | Guests in house | QR code on their welcome card, a code sent to their phone, or apartment number and PIN |
+| Staff board | `/staff` | Departments, guest relations (GRE) and managers (GRM) | Work email and password |
+
+The staff board has four columns: New, In Progress, Waiting on Guest and Resolved. Click a card to move it, assign it and reply to the guest. A third page, `/manage`, is linked from the board's header: check-in and welcome cards, closed tickets, reports, team, request types and new tickets.
 
 **Try the demo** (made-up hotel, nothing is shared): [staff page](https://mino653.github.io/ticket-system/docs/staff.html) and [guest page](https://mino653.github.io/ticket-system/docs/guest.html). Open both in one browser and they talk to each other. The demo keeps its data in your browser, so don't use it for real guests.
 
@@ -47,12 +49,12 @@ cd ticket-system
 
 It asks for the web address and the manager's email, creates the MySQL database and its passwords, turns on HTTPS, and prints the manager's first password.
 
-Then, on the staff page:
+Then, from the staff board (**Check-in**, or the menu under your name):
 
-1. Open the menu under your name to change your password and set the hotel name.
+1. Change your password and set the hotel name in the menu under your name.
 2. **Team**: add your staff, each with a role and department.
 3. **Request types**: check what guests can ask for and how quickly it should be done.
-4. **Rooms and guests**: check in a guest and print their card. Checking them out ends their access.
+4. **Apartments and guests**: check in a guest and print their card. Checking them out ends their access.
 
 ### Looking after it
 
@@ -115,12 +117,15 @@ Guests can sign in with a 4-digit code sent to the mobile number given at check-
 
 Each request type has a time to accept and a time to finish. The clock stops while a ticket is on hold. When a ticket is nearly due, the person it is assigned to is alerted. Once it is late, the head of department and the GRM are too.
 
+On the board, **Waiting on Guest** holds every ticket that is on hold, and the card says why (for example waiting for parts). **Resolved** shows what was finished today.
+
 ## Limits to know about
 
 - The guest page offers six of the request types (the names are in `public/guest.html`). Renaming one of them in **Request types** hides its button.
 - The guest page's front desk number and "15 mins" promise are fixed text in `public/guest.html`: change them to your own.
 - Guests can't attach photos on the new guest page.
-- Alerts show inside the staff page while it is open. SMS, WhatsApp and email are not connected for alerts; `notify` in `src/service.js` is the one place to add them.
+- The board's category buttons are fixed to four request types (in `public/staff.html`). **Internal** switches to staff-only tickets.
+- Alerts show inside the staff pages while they are open. SMS, WhatsApp and email are not connected for alerts; `notify` in `src/service.js` is the one place to add them.
 - Guests are checked in by hand. It is not linked to your property management system.
 - Run one copy of the app per hotel. Password-guess limits are counted in memory.
 
@@ -130,10 +135,10 @@ Each request type has a time to accept and a time to finish. The clock stops whi
 npm run demo         # made-up hotel at http://localhost:3000, no database needed
 npm test             # fast tests on in-memory SQLite
 TEST_MYSQL_URL='mysql://user:password@localhost:3306/mysql' npm run test:mysql   # the same tests on real MySQL
-npm run build:css    # rebuild the guest page's styles after changing its classes
+npm run build:css    # rebuild the styles of the guest page and board after changing their classes
 npm run build:pages  # rebuild docs/ (the online demo) after changing public/ or src/
 ```
 
-`src/service.js` holds the rules, `src/db.js` the tables, `src/routes.js` the API, `public/` the two pages, `deploy/` the server setup.
+`src/service.js` holds the rules, `src/db.js` the tables, `src/routes.js` the API, `public/` the pages, `deploy/` the server setup.
 
-Includes the Figtree, Outfit, Playfair and Red Hat Mono fonts (OFL), Material Symbols (Apache-2.0), Lucide icons (ISC), qrcode-generator (MIT), jsQR (Apache-2.0) and, in the demo only, sql.js (MIT). The guest page's styles are built with Tailwind CSS (MIT).
+Includes the Outfit, Playfair and Red Hat Mono fonts (OFL), Material Symbols (Apache-2.0), Lucide icons (ISC), qrcode-generator (MIT), jsQR (Apache-2.0) and, in the demo only, sql.js (MIT). The guest page's and board's styles are built with Tailwind CSS (MIT).
